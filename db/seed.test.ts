@@ -1,9 +1,9 @@
-// The seed against the fixtures it is made from: every showing of the bookable week, the seats
+// The seed against the fixtures it is made from: every showing of the seeded days, the seats
 // each has sold, and the fixture's bookings as bookings that own their seats.
 
 import { beforeAll, describe, expect, test } from "bun:test";
 import { bookings } from "~/data/bookings";
-import { bookingDays } from "~/data/calendar";
+import { SEEDED_DAYS } from "~/data/calendar";
 import { cinemas } from "~/data/cinemas";
 import { rooms } from "~/data/rooms";
 import { showtimesAt, type Showtime } from "~/data/showtimes";
@@ -11,7 +11,7 @@ import { pool } from "./pool";
 import { seed, type Seeded } from "./seed";
 import { emptyTestDatabase } from "./testing";
 
-const fixture: Showtime[] = cinemas.flatMap((cinema) => bookingDays().flatMap((date) => showtimesAt(cinema, date)));
+const fixture: Showtime[] = cinemas.flatMap((cinema) => SEEDED_DAYS.flatMap((date) => showtimesAt(cinema, date)));
 const booked = new Map(bookings.map((booking) => [booking.showing, booking.seats]));
 
 /** The seats of a showing nobody can have: what the fixture sold, and what its bookings took. */
@@ -32,14 +32,25 @@ async function count(sql: string): Promise<number> {
 }
 
 describe("showings", () => {
-  test("the fixture is the week this test was written for", () => {
+  test("the fixture is the days this test was written for", () => {
     expect(cinemas).toHaveLength(8);
-    expect(bookingDays()).toHaveLength(7);
-    expect(fixture).toHaveLength(1368);
-    expect(new Set(fixture.map((showtime) => showtime.id)).size).toBe(1368);
+    expect(SEEDED_DAYS).toEqual([
+      "2026-12-13",
+      "2026-12-14",
+      "2026-12-15",
+      "2026-12-16",
+      "2026-12-17",
+      "2026-12-18",
+      "2026-12-19",
+      "2026-12-20",
+      "2026-12-21",
+      "2026-12-22",
+    ]);
+    expect(fixture).toHaveLength(2232);
+    expect(new Set(fixture.map((showtime) => showtime.id)).size).toBe(2232);
   });
 
-  test("every showing of the bookable week is there, at all 8 cinemas, as the fixture has it", async () => {
+  test("every showing of the seeded days is there, at all 8 cinemas, as the fixture has it", async () => {
     const { rows } = await pool.query(
       "SELECT id, cinema_id, film_slug, date, time, screen, room, price_cents FROM showtimes ORDER BY id",
     );
@@ -58,12 +69,12 @@ describe("showings", () => {
     expect(rows).toEqual(expected);
   });
 
-  test("each cinema has the same number, on each of the seven days", async () => {
+  test("each cinema has the same number, on each of the ten days", async () => {
     const { rows } = await pool.query<{ cinema_id: string; days: string; showings: string }>(
       "SELECT cinema_id, count(DISTINCT date) AS days, count(*) AS showings FROM showtimes GROUP BY cinema_id ORDER BY cinema_id",
     );
     expect(rows).toEqual(
-      cinemas.map((cinema) => ({ cinema_id: cinema.slug, days: "7", showings: "171" })).sort((a, b) => (a.cinema_id < b.cinema_id ? -1 : 1)),
+      cinemas.map((cinema) => ({ cinema_id: cinema.slug, days: "10", showings: "279" })).sort((a, b) => (a.cinema_id < b.cinema_id ? -1 : 1)),
     );
   });
 
@@ -202,7 +213,7 @@ describe("a booking for seats the fixture also sold", () => {
       // Back to the fixture's own bookings for the tests below, whatever happened above.
       await seed();
     }
-  });
+  }, 20_000);
 });
 
 describe("the seed as a whole", () => {
@@ -212,7 +223,7 @@ describe("the seed as a whole", () => {
       bookings: await count("bookings"),
       seats: await count("showtime_seats"),
     });
-    expect(seeded.showtimes).toBe(1368);
+    expect(seeded.showtimes).toBe(2232);
     expect(seeded.bookings).toBe(bookings.length);
   });
 
@@ -233,6 +244,21 @@ describe("the seed as a whole", () => {
     expect(await seed()).toEqual(seeded);
     expect(await everything()).toBe(first);
   });
+
+  test("writes the same rows whatever today is", async () => {
+    const first = await everything();
+    const given = process.env.MARQUEE_TODAY;
+    try {
+      // A day whose week is seeded, one whose week runs past the seed, and one long after.
+      for (const day of ["2026-12-15", "2026-12-17", "2027-01-20"]) {
+        process.env.MARQUEE_TODAY = day;
+        expect(await seed()).toEqual(seeded);
+        expect(await everything()).toBe(first);
+      }
+    } finally {
+      process.env.MARQUEE_TODAY = given;
+    }
+  }, 30_000);
 
   test("clears away whatever was booked since, so a rerun is always the same clean start", async () => {
     const first = await everything();

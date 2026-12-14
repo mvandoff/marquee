@@ -4,7 +4,6 @@
 // Types and plain functions, as much use in the browser as on the server. Nothing here imports
 // React Router. The service itself, which holds, confirms and cancels, is checkout.server.ts.
 
-import { TODAY } from "~/data/calendar";
 import type { RoomSeat } from "~/data/rooms";
 import type { Showing } from "./showings";
 
@@ -138,8 +137,11 @@ function emailMistake(email: string): string | undefined {
   return undefined;
 }
 
-/** What is wrong with each field, said so the customer can put it right. Empty when nothing is. */
-export function checkPayment(payment: Payment): PaymentErrors {
+/**
+ * What is wrong with each field, said so the customer can put it right, given which day is today
+ * (a card that expired last month is refused). Empty when nothing is.
+ */
+export function checkPayment(payment: Payment, today: string): PaymentErrors {
   const errors: PaymentErrors = {};
 
   if (!payment.name.trim()) errors.name = "Enter the name the booking is under.";
@@ -158,7 +160,7 @@ export function checkPayment(payment: Payment): PaymentErrors {
   if (!payment.expiry.trim()) errors.expiry = "Enter the expiration date on the card.";
   else if (!expiry || Number(expiry[1]) < 1 || Number(expiry[1]) > 12)
     errors.expiry = "Write the expiration date as month and year, like 08/28.";
-  else if (`20${expiry[2]}-${expiry[1].padStart(2, "0")}` < TODAY.slice(0, 7))
+  else if (`20${expiry[2]}-${expiry[1].padStart(2, "0")}` < today.slice(0, 7))
     errors.expiry = "This card has expired. Use another one.";
 
   const code = payment.securityCode.trim();

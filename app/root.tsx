@@ -17,10 +17,17 @@ import { ErrorPage } from "./components/error-page/error-page";
 import { SiteFooter } from "./components/site-footer/site-footer";
 import { SiteHeader, type HeaderHandle } from "./components/site-header/site-header";
 import { cinemas, defaultCinema } from "./data/cinemas";
+import { today } from "./data/clock.server";
 
 export function loader({ request }: Route.LoaderArgs) {
   const { theme, cinema } = readPreferences(request.headers.get("Cookie"));
-  return { theme, cinema: cinema.slug };
+  // The server decides what today is, and every component reads it from here (useToday).
+  return { theme, cinema: cinema.slug, today: today() };
+}
+
+// Asked again on every navigation, with the page's own loader, so today is never older than the page.
+export function shouldRevalidate() {
+  return true;
 }
 
 export function Layout({ children }: { children: React.ReactNode }) {

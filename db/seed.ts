@@ -1,11 +1,11 @@
-// Fills the database from the fixtures in app/data: every showing of the bookable week at every
-// cinema, the seats of each already sold, and the fixture's bookings.
+// Fills the database from the fixtures in app/data: every showing of the seeded days at every
+// cinema (13 to 22 December 2026, whatever today is), the seats of each already sold, and the fixture's bookings.
 //
 // It empties the three tables first, in the same transaction, so a run always ends in the same
 // rows, whatever was there before.
 
 import { bookings, type BookingRecord } from "~/data/bookings";
-import { bookingDays } from "~/data/calendar";
+import { SEEDED_DAYS } from "~/data/calendar";
 import { cinemas, TIME_ZONE } from "~/data/cinemas";
 import { showtimesAt } from "~/data/showtimes";
 import { transaction } from "./pool";
@@ -21,7 +21,7 @@ function batches<T>(rows: T[]): T[][] {
 
 /** Seeds the fixture's bookings, or the ones given in their place. */
 export async function seed(tickets: BookingRecord[] = bookings): Promise<Seeded> {
-  const showtimes = cinemas.flatMap((cinema) => bookingDays().flatMap((date) => showtimesAt(cinema, date)));
+  const showtimes = cinemas.flatMap((cinema) => SEEDED_DAYS.flatMap((date) => showtimesAt(cinema, date)));
 
   // A booking owns its seats, so the seats sold at the box office are the rest of what a showing has sold.
   const booked = new Set(tickets.flatMap((booking) => booking.seats.map((seat) => `${booking.showing} ${seat}`)));

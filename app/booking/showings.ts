@@ -5,7 +5,7 @@
 // React Router. The showings themselves, and which of their seats are taken, are read from the
 // database in showings.server.ts.
 
-import { addDays, BOOKING_WINDOW_DAYS, isBookable, OPENING_DAY, TODAY } from "~/data/calendar";
+import { addDays, BOOKING_WINDOW_DAYS, isBookable, OPENING_DAY } from "~/data/calendar";
 import { findCinema, type Cinema } from "~/data/cinemas";
 import type { Film } from "~/data/films";
 import { rooms, type RoomSize } from "~/data/rooms";
@@ -106,9 +106,9 @@ export function withFree(showing: Showing, seats: string[]): Showing {
   return { ...showing, taken, seatsLeft, status: statusFor(seatsLeft, showing.seatCount) };
 }
 
-/** The day to show when the address names none, or one outside the booking window. */
-export function resolveDate(date: string | null | undefined): string {
-  return date && isBookable(date) ? date : TODAY;
+/** The day to show, given which day is today, when the address names none or one outside the booking window. */
+export function resolveDate(date: string | null | undefined, today: string): string {
+  return date && isBookable(date, today) ? date : today;
 }
 
 /**
@@ -147,18 +147,19 @@ export type MissingShowing =
   | { state: "later"; date: string; onSale: string }
   | { state: "none"; cinema: string; date: string; time: string; screen: number };
 
-export async function getMissingShowing(id: string): Promise<MissingShowing> {
+/** What became of a showing no page can open, given which day is today. */
+export async function getMissingShowing(id: string, today: string): Promise<MissingShowing> {
   const read = readShowingId(id);
   if (!read) return { state: "unknown" };
   const { cinema, date, time, screen } = read;
   const where = { cinema: cinema.name, date, time, screen };
-  if (date < TODAY) {
+  if (date < today) {
     // The programme is the same every week of its kind, so a day gone can still say what played.
     const played = showtimesAt(cinema, date).find((showtime) => showtime.id === id);
     if (!played) return { state: "unknown" };
     return { state: "over", film: { slug: played.film.slug, title: played.film.title }, ...where };
   }
-  if (!isBookable(date)) {
+  if (!isBookable(date, today)) {
     // The window moves on a day at a time: a day goes on sale a week before it.
     return { state: "later", date, onSale: addDays(date, 1 - BOOKING_WINDOW_DAYS) };
   }

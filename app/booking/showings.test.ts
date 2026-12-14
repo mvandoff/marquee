@@ -3,6 +3,9 @@ import { defaultCinema } from "~/data/cinemas";
 import { films } from "~/data/films";
 import { FEW_LEFT, getMissingShowing, readShowingId, resolveDate, statusFor, withFree, withTaken, type Showing } from "./showings";
 
+/** The day the tests were written for. */
+const TODAY = "2026-12-13";
+
 describe("statusFor", () => {
   test("is sold out with no seat left", () => {
     expect(statusFor(0, 210)).toBe("sold-out");
@@ -105,16 +108,16 @@ describe("readShowingId", () => {
 });
 
 test("resolveDate keeps a bookable day and falls back to today for any other", () => {
-  expect(resolveDate("2026-12-18")).toBe("2026-12-18");
-  expect(resolveDate("2026-12-25")).toBe("2026-12-13");
-  expect(resolveDate("yesterday")).toBe("2026-12-13");
-  expect(resolveDate(null)).toBe("2026-12-13");
+  expect(resolveDate("2026-12-18", TODAY)).toBe("2026-12-18");
+  expect(resolveDate("2026-12-25", TODAY)).toBe("2026-12-13");
+  expect(resolveDate("yesterday", TODAY)).toBe("2026-12-13");
+  expect(resolveDate(null, TODAY)).toBe("2026-12-13");
 });
 
 describe("getMissingShowing", () => {
   test("names the film that played, for a showing on a day already gone", async () => {
     // Saturday 12 December ran the weekend programme: Screen 2 at noon was Focker In-Law.
-    expect(await getMissingShowing("broad-street-1212-2-1200")).toEqual({
+    expect(await getMissingShowing("broad-street-1212-2-1200", TODAY)).toEqual({
       state: "over",
       film: { slug: "focker-in-law", title: "Focker In-Law" },
       cinema: "Broad Street",
@@ -125,7 +128,7 @@ describe("getMissingShowing", () => {
   });
 
   test("says when a day past the bookable week goes on sale", async () => {
-    expect(await getMissingShowing("broad-street-1225-2-1345")).toEqual({
+    expect(await getMissingShowing("broad-street-1225-2-1345", TODAY)).toEqual({
       state: "later",
       date: "2026-12-25",
       onSale: "2026-12-19",
@@ -133,7 +136,7 @@ describe("getMissingShowing", () => {
   });
 
   test("says where and when, for a bookable day with nothing at that time", async () => {
-    expect(await getMissingShowing("broad-street-1218-2-0300")).toEqual({
+    expect(await getMissingShowing("broad-street-1218-2-0300", TODAY)).toEqual({
       state: "none",
       cinema: "Broad Street",
       date: "2026-12-18",
@@ -143,7 +146,7 @@ describe("getMissingShowing", () => {
   });
 
   test("knows nothing of an id that names no showing", async () => {
-    expect(await getMissingShowing("nope")).toEqual({ state: "unknown" });
-    expect(await getMissingShowing("broad-street-1212-2-0300")).toEqual({ state: "unknown" });
+    expect(await getMissingShowing("nope", TODAY)).toEqual({ state: "unknown" });
+    expect(await getMissingShowing("broad-street-1212-2-0300", TODAY)).toEqual({ state: "unknown" });
   });
 });

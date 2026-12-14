@@ -11,13 +11,15 @@ import { FilmFacts } from "~/components/film-facts/film-facts";
 import { LitScreen } from "~/components/lit-screen/lit-screen";
 import { roomFloor, Showtimes } from "~/components/showtimes/showtimes";
 import { TextLink } from "~/components/text-link/text-link";
+import { useToday } from "~/components/use-today";
+import { today } from "~/data/clock.server";
 import type { Film } from "~/data/films";
 import "./home.css";
 
 export async function loader({ request }: Route.LoaderArgs) {
   const { cinema } = readPreferences(request.headers.get("Cookie"));
   const date = new URL(request.url).searchParams.get("date");
-  return getListings(cinema, resolveDate(date));
+  return getListings(cinema, resolveDate(date, today()));
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -94,11 +96,12 @@ function Headliner({ listing, prices }: { listing: FilmListing; prices: Listings
 
 /** Under a film with sold-out showings, the way to the next day it still has seats. */
 function NextDay({ film, date }: { film: Film; date: string | null }) {
+  const today = useToday();
   if (!date) return null;
   return (
     <p className="home__next-day">
       Sold out at your time?{" "}
-      <TextLink to={dayPath(date, film.slug)}>
+      <TextLink to={dayPath(date, today, film.slug)}>
         See {weekdayName(date)}'s showings of {film.title}
       </TextLink>
     </p>
@@ -149,7 +152,7 @@ function BillFilm({
 
 export default function Home({ loaderData }: Route.ComponentProps) {
   const { date, days, films, opening, prices } = loaderData;
-  const today = days.find((day) => day.date === date)?.isToday;
+  const today = useToday();
   const headliners = films.slice(0, 2);
   const bill = films.slice(2);
   // Showtimes keep room for the largest room among those they line up with: the two films under
@@ -163,7 +166,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       <div className="home__top">
         <div className="home__when">
           <h1 className="home__day">
-            {today ? `Today, ${longDate(date).split(", ")[1]}` : longDate(date)}
+            {date === today ? `Today, ${longDate(date).split(", ")[1]}` : longDate(date)}
           </h1>
           <p className="home__brief">{howItsSelling(loaderData)}</p>
         </div>
@@ -171,7 +174,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           days={days.map((day) => ({
             date: day.date,
             isToday: day.isToday,
-            to: dayPath(day.date),
+            to: dayPath(day.date, today),
             // What is new that day, hung from its seat whichever day is chosen.
             sign: day.openings > 0 ? `${day.openings} new ${day.openings === 1 ? "film" : "films"}` : null,
             label: `${day.isToday ? "Today, " : ""}${longDate(day.date)}${
@@ -219,7 +222,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                       ` ${soldOut} ${soldOut === 1 ? "is" : "are"} already sold out.`}
                   </p>
                   <p className="home__opening-link">
-                    <TextLink to={dayPath(opens, film.slug)}>
+                    <TextLink to={dayPath(opens, today, film.slug)}>
                       See {weekdayName(opens)}'s showings of {film.title}
                     </TextLink>
                   </p>

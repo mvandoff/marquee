@@ -17,6 +17,7 @@
 // Nothing here imports React Router: a loader or action is a thin wrapper over one of these
 // functions, and so is each route of the JSON API.
 
+import { today } from "~/data/clock.server";
 import { rooms, type RoomSize } from "~/data/rooms";
 import { pool, transaction, type Transaction } from "../../db/pool";
 import {
@@ -248,7 +249,7 @@ export async function confirmBooking(
   payment: Payment,
   drawCode: () => string = newTicketCode,
 ): Promise<Confirmation> {
-  const errors = checkPayment(payment);
+  const errors = checkPayment(payment, today());
   if (Object.keys(errors).length > 0) return { state: "invalid", errors };
 
   return transaction(async (tx) => {

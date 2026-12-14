@@ -3,7 +3,8 @@
 
 import { afterEach, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { bookings } from "~/data/bookings";
-import { bookingDays, TODAY } from "~/data/calendar";
+import { bookingDays } from "~/data/calendar";
+import { today } from "~/data/clock.server";
 import { cinemas, defaultCinema, type Cinema } from "~/data/cinemas";
 import { films, type Film } from "~/data/films";
 import { rooms } from "~/data/rooms";
@@ -15,6 +16,9 @@ import { emptyTestDatabase } from "../../db/testing";
 import { statusFor, type ShowingSummary } from "./showings";
 import { getFilmPage, getListings, getOtherShowings, getShowing } from "./showings.server";
 import { addShowtimes, claim, fixtureShowtime, sellAtBoxOffice } from "./testing";
+
+/** The tests' today, Sunday 13 December 2026 (db/test-setup.ts). */
+const TODAY = today();
 
 /** Dune: Part Three on opening day, in a large room. The fixture's example ticket has its F7 and F8. */
 const MATINEE = "broad-street-1218-2-1345";
@@ -201,7 +205,7 @@ describe("with the fixture seeded", () => {
   describe("getListings", () => {
     test("lists every cinema's every day as the fixture has it", async () => {
       for (const cinema of cinemas) {
-        for (const date of bookingDays()) {
+        for (const date of bookingDays(TODAY)) {
           const listings = await getListings(cinema, date);
           const expected = films
             .map((film) => ({ film, showings: seededShowings(cinema, film, date) }))
@@ -217,11 +221,11 @@ describe("with the fixture seeded", () => {
 
     test("points a film with a sold-out showing to the next day it has seats, and no other film anywhere", async () => {
       for (const cinema of [cinemas[0], cinemas[3]]) {
-        for (const date of bookingDays()) {
+        for (const date of bookingDays(TODAY)) {
           const listings = await getListings(cinema, date);
           for (const { film, showings, nextDayWithSeats } of listings.films) {
             const next = showings.some((showing) => !hasSeats(showing))
-              ? (bookingDays().find((day) => day > date && seededShowings(cinema, film, day).some(hasSeats)) ?? null)
+              ? (bookingDays(TODAY).find((day) => day > date && seededShowings(cinema, film, day).some(hasSeats)) ?? null)
               : null;
             expect([cinema.slug, date, film.slug, nextDayWithSeats]).toEqual([cinema.slug, date, film.slug, next]);
           }
@@ -252,7 +256,7 @@ describe("with the fixture seeded", () => {
     test("gives the week's days and what a seat costs", async () => {
       const listings = await getListings(defaultCinema, "2026-12-15");
       expect(listings.days).toEqual(
-        bookingDays().map((date) => ({ date, isToday: date === TODAY, openings: date === "2026-12-18" ? 2 : 0 })),
+        bookingDays(TODAY).map((date) => ({ date, isToday: date === TODAY, openings: date === "2026-12-18" ? 2 : 0 })),
       );
       expect(listings.prices).toBe(prices);
     });
@@ -309,7 +313,7 @@ describe("with the fixture seeded", () => {
           expect(page?.cinema).toBe(cinema);
           expect(page?.film).toBe(film);
           expect(page?.days).toEqual(
-            bookingDays().map((date) => ({ date, isToday: date === TODAY, showings: seededShowings(cinema, film, date) })),
+            bookingDays(TODAY).map((date) => ({ date, isToday: date === TODAY, showings: seededShowings(cinema, film, date) })),
           );
         }
       }

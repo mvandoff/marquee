@@ -1,16 +1,16 @@
 // What the booking service's tests start from, and how they look at what it left in the database.
 // Only tests import this.
 
-import { bookingDays } from "~/data/calendar";
+import { SEEDED_DAYS } from "~/data/calendar";
 import { cinemas } from "~/data/cinemas";
 import { showtimesAt, type Showtime } from "~/data/showtimes";
 import { pool } from "../../db/pool";
 import type { Payment } from "./checkout";
 
-/** Every showing of the bookable week as the fixture has it, by id. */
+/** Every showing of the seeded days as the fixture has it, by id. */
 const fixture = new Map(
   cinemas
-    .flatMap((cinema) => bookingDays().flatMap((date) => showtimesAt(cinema, date)))
+    .flatMap((cinema) => SEEDED_DAYS.flatMap((date) => showtimesAt(cinema, date)))
     .map((showtime) => [showtime.id, showtime]),
 );
 

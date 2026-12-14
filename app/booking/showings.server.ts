@@ -6,8 +6,9 @@
 // React Router, and the `.server` in the name keeps the database out of the browser's bundle.
 
 import type pg from "pg";
-import { addDays, bookingDays, BOOKING_WINDOW_DAYS, isBookable, TODAY } from "~/data/calendar";
+import { addDays, bookingDays, BOOKING_WINDOW_DAYS, isBookable } from "~/data/calendar";
 import { findCinema, type Cinema } from "~/data/cinemas";
+import { today } from "~/data/clock.server";
 import { films, type Film } from "~/data/films";
 import { rooms, type RoomSize } from "~/data/rooms";
 import { prices } from "~/data/schedule";
@@ -89,7 +90,7 @@ export async function findShowing(id: string, db: Database = pool): Promise<Show
 /** One showing a customer can book, found by its id, or null when there is no such showing. */
 export async function getShowing(id: string): Promise<Showing | null> {
   const showing = await findShowing(id);
-  return showing && isBookable(showing.date) ? showing : null;
+  return showing && isBookable(showing.date, today()) ? showing : null;
 }
 
 /**
@@ -136,11 +137,12 @@ function nextDayWithSeats(week: Map<string, Showing[]>, film: Film, date: string
 export async function getListings(cinema: Cinema, date: string): Promise<Listings> {
   // The whole bookable week at once: the day itself, the days a sold-out film still has seats,
   // and the day each film still to open opens.
-  const week = await showingsOn(cinema, bookingDays());
+  const now = today();
+  const week = await showingsOn(cinema, bookingDays(now));
   const showings = week.get(date) ?? [];
-  const days = bookingDays().map((day) => ({
+  const days = bookingDays(now).map((day) => ({
     date: day,
-    isToday: day === TODAY,
+    isToday: day === now,
     openings: films.filter((film) => film.releaseDate === day).length,
   }));
 
@@ -158,7 +160,7 @@ export async function getListings(cinema: Cinema, date: string): Promise<Listing
           : null,
       })),
     opening: films
-      .filter((film) => film.releaseDate > date && isBookable(film.releaseDate))
+      .filter((film) => film.releaseDate > date && isBookable(film.releaseDate, now))
       .map((film) => {
         const onTheDay = (week.get(film.releaseDate) ?? []).filter((showing) => showing.film === film);
         return {
@@ -176,14 +178,15 @@ export async function getListings(cinema: Cinema, date: string): Promise<Listing
 export async function getFilmPage(cinema: Cinema, slug: string): Promise<FilmPage | null> {
   const film = films.find((candidate) => candidate.slug === slug);
   if (!film) return null;
-  const week = await showingsOn(cinema, bookingDays(), film);
+  const now = today();
+  const week = await showingsOn(cinema, bookingDays(now), film);
   return {
     cinema,
     film,
-    days: [...week].map(([date, showings]) => ({ date, isToday: date === TODAY, showings: showings.map(summarise) })),
-    opens: film.releaseDate > TODAY ? film.releaseDate : null,
+    days: [...week].map(([date, showings]) => ({ date, isToday: date === now, showings: showings.map(summarise) })),
+    opens: film.releaseDate > now ? film.releaseDate : null,
     prices,
-    nextOnSale: { date: addDays(TODAY, BOOKING_WINDOW_DAYS), from: addDays(TODAY, 1) },
+    nextOnSale: { date: addDays(now, BOOKING_WINDOW_DAYS), from: addDays(now, 1) },
   };
 }
 
@@ -195,7 +198,7 @@ function minutes(time: string): number {
 /** Where else to see a film when one showing of it is sold out, or null when nowhere this week. */
 export async function getOtherShowings(showing: Showing): Promise<OtherShowings | null> {
   // The showing's own day and the bookable days after it, earliest first.
-  const days = bookingDays().filter((day) => day >= showing.date);
+  const days = bookingDays(today()).filter((day) => day >= showing.date);
   const rest = await showingsOn(showing.cinema, days, showing.film);
   for (const [date, onTheDay] of rest) {
     const showings = onTheDay.filter((other) => other.status !== "sold-out" && other.id !== showing.id).map(summarise);

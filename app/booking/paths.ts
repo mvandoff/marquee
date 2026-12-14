@@ -1,11 +1,14 @@
 // The address of every page and state, in one place. A link is built here and nowhere else, so
 // a route can move without a hunt through the components.
 
-import { TODAY } from "~/data/calendar";
+/** Now showing today: the bare address. */
+export function nowShowingPath(): string {
+  return "/";
+}
 
-/** Now showing on a day. Today has the bare address. */
-export function dayPath(date: string, filmSlug?: string): string {
-  return `${date === TODAY ? "/" : `/?date=${date}`}${filmSlug ? `#${filmSlug}` : ""}`;
+/** Now showing on a day, given which day is today. Today has the bare address. */
+export function dayPath(date: string, today: string, filmSlug?: string): string {
+  return `${date === today ? nowShowingPath() : `/?date=${date}`}${filmSlug ? `#${filmSlug}` : ""}`;
 }
 
 /** A film and its week of showings. */

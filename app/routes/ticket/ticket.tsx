@@ -3,7 +3,7 @@ import { data } from "react-router";
 import type { Route } from "./+types/ticket";
 import { clockTime, endTime, list, longDate, monthDay } from "~/booking/format";
 import { getTicketMiss } from "~/booking/missing";
-import { dayPath } from "~/booking/paths";
+import { nowShowingPath } from "~/booking/paths";
 import type { Ticket } from "~/booking/tickets";
 import { getTicket } from "~/booking/tickets.server";
 import { BarCode } from "~/components/bar-code/bar-code";
@@ -16,7 +16,7 @@ import { SeatFace } from "~/components/seat-map/seat-map";
 import { TRAILERS } from "~/components/showing-facts/showing-facts";
 import type { HeaderHandle } from "~/components/site-header/site-header";
 import { BackLink } from "~/components/text-link/text-link";
-import { TODAY } from "~/data/calendar";
+import { useToday } from "~/components/use-today";
 import { rooms, type Room } from "~/data/rooms";
 import "./ticket.css";
 
@@ -113,6 +113,7 @@ const kindWords = { standard: "", wheelchair: "wheelchair space", companion: "co
 
 export default function TicketPage({ loaderData }: Route.ComponentProps) {
   const { ticket } = loaderData;
+  const today = useToday();
   const { showing, seats, way } = ticket;
   const { film, cinema } = showing;
   const room = rooms[showing.room];
@@ -126,7 +127,7 @@ export default function TicketPage({ loaderData }: Route.ComponentProps) {
   return (
     <main className="page ticket">
       <div className="ticket__back">
-        <BackLink to={dayPath(TODAY)}>Now showing</BackLink>
+        <BackLink to={nowShowingPath()}>Now showing</BackLink>
       </div>
 
       <div className="ticket__lead">
@@ -239,7 +240,7 @@ export default function TicketPage({ loaderData }: Route.ComponentProps) {
             <div className="ticket__booked">
               <p>
                 Booked by {ticket.name}
-                {ticket.bookedAt.startsWith(TODAY) ? " today" : ` on ${monthDay(ticket.bookedAt)}`} at{" "}
+                {ticket.bookedAt.startsWith(today) ? " today" : ` on ${monthDay(ticket.bookedAt)}`} at{" "}
                 {clockTime(ticket.bookedAt.slice(11, 16))}.
               </p>
               {/* Only what the product can honour: any box office can look a booking up. */}

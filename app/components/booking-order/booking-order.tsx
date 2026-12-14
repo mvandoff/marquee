@@ -9,6 +9,7 @@ import { Button, ButtonLink } from "~/components/button/button";
 import { useSending } from "~/components/button/use-sending";
 import { ShowingFacts } from "~/components/showing-facts/showing-facts";
 import { roomFloor, Showtimes } from "~/components/showtimes/showtimes";
+import { useToday } from "~/components/use-today";
 import { rooms, type Room, type RoomSeat } from "~/data/rooms";
 import "./booking-order.css";
 
@@ -225,12 +226,13 @@ function EmptyWords({ most, seats, kept }: { most: number; seats: number; kept: 
 }
 
 function Elsewhere({ showing, elsewhere }: { showing: Showing; elsewhere: OtherShowings | null }) {
+  const today = useToday();
   if (!elsewhere) {
     return (
       <div className="booking-order__part">
         {/* The page's lead has said every showing this week is sold out. */}
         <h2 className="booking-order__heading">Other showings</h2>
-        <ButtonLink wide to={dayPath(showing.date)}>
+        <ButtonLink wide to={dayPath(showing.date, today)}>
           See what's showing
         </ButtonLink>
       </div>

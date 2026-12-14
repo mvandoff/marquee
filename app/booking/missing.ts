@@ -4,10 +4,11 @@
 // says where the right code is, anything else is plainly nothing.
 //
 // Types and plain functions, as much use in the browser as on the server: nothing here imports
-// React Router. A film's miss asks the database what is showing, in missing.server.ts.
+// React Router. A film's miss asks the database what is showing, and a showing's depends on the
+// day, so both are made in missing.server.ts.
 
 import { films } from "~/data/films";
-import { getMissingShowing, type MissingShowing } from "./showings";
+import type { MissingShowing } from "./showings";
 import { tidyCode } from "./tickets";
 
 export type Missing =
@@ -44,11 +45,6 @@ export function guessFilm(slug: string): { slug: string; title: string } | null 
       words.some((word) => candidate.slug.split("-").includes(word)),
   );
   return film ? { slug: film.slug, title: film.title } : null;
-}
-
-/** A showing address no page can open: what its id can still tell. */
-export async function getShowingMiss(id: string): Promise<Missing> {
-  return { kind: "showing", ...(await getMissingShowing(id)) };
 }
 
 /** A ticket address whose code no booking has. */

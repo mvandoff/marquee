@@ -2,12 +2,12 @@ import { isRouteErrorResponse, useLocation } from "react-router";
 
 import { clockTime, list, longDate, weekdayName } from "~/booking/format";
 import { readMissing, type Missing } from "~/booking/missing";
-import { dayPath, filmPath } from "~/booking/paths";
+import { dayPath, filmPath, nowShowingPath } from "~/booking/paths";
 import { BookingCode } from "~/components/bar-code/bar-code";
 import { ButtonLink } from "~/components/button/button";
 import { SeatMap } from "~/components/seat-map/seat-map";
 import { TextLink } from "~/components/text-link/text-link";
-import { TODAY } from "~/data/calendar";
+import { useToday } from "~/components/use-today";
 import { rooms } from "~/data/rooms";
 import "./error-page.css";
 
@@ -32,12 +32,12 @@ function keepWhole(words: string): string {
   return words.replaceAll(" ", "\u00a0");
 }
 
-/** "today", or the day named: "Friday's". */
-function dayWord(date: string): string {
-  return date === TODAY ? "today's" : `${weekdayName(date)}'s`;
+/** "today's", or the day named: "Friday's". */
+function dayWord(date: string, today: string): string {
+  return date === today ? "today's" : `${weekdayName(date)}'s`;
 }
 
-function sayMissing(missing: Missing, path: string): Said {
+function sayMissing(missing: Missing, path: string, today: string): Said {
   switch (missing.kind) {
     case "page":
       return {
@@ -61,7 +61,7 @@ function sayMissing(missing: Missing, path: string): Said {
         links.push({ to: filmPath(missing.guess.slug), label: <>Looking for {missing.guess.title}?</> });
       }
       if (opening.length > 0 && links.length === 0) {
-        links.push({ to: dayPath(opening[0].date), label: `See ${dayWord(opening[0].date)} showings` });
+        links.push({ to: dayPath(opening[0].date, today), label: `See ${dayWord(opening[0].date, today)} showings` });
       }
       return {
         title: "We aren't showing a film at this address",
@@ -127,9 +127,9 @@ function sayMissing(missing: Missing, path: string): Said {
               </>
             ),
             links:
-              missing.date === TODAY
+              missing.date === today
                 ? []
-                : [{ to: dayPath(missing.date), label: `See ${dayWord(missing.date)} showings` }],
+                : [{ to: dayPath(missing.date, today), label: `See ${dayWord(missing.date, today)} showings` }],
           };
         case "unknown":
           return {
@@ -146,8 +146,8 @@ function sayMissing(missing: Missing, path: string): Said {
 }
 
 /** What went wrong, in the house's words: a miss by its kind, or a fault on the house's side. */
-function say(error: unknown, path: string): Said {
-  if (isRouteErrorResponse(error) && error.status === 404) return sayMissing(readMissing(error.data), path);
+function say(error: unknown, path: string, today: string): Said {
+  if (isRouteErrorResponse(error) && error.status === 404) return sayMissing(readMissing(error.data), path, today);
   return {
     title: "Something went wrong on our side",
     words: "This page didn't load. Nothing you did caused it. Try again in a moment.",
@@ -157,7 +157,8 @@ function say(error: unknown, path: string): Said {
 
 /** The document's title for an error page. */
 export function errorTitle(error: unknown): string {
-  return `${say(error, "/").title}: Marquee Cinemas`;
+  // A title names no day, so it needs no today.
+  return `${say(error, "/", "").title}: Marquee Cinemas`;
 }
 
 /**
@@ -166,7 +167,7 @@ export function errorTitle(error: unknown): string {
  */
 export function ErrorPage({ error }: { error: unknown }) {
   const { pathname } = useLocation();
-  const { title, words, links } = say(error, pathname);
+  const { title, words, links } = say(error, pathname, useToday());
   // A fault's stack, while developing only: it stands where the empty house would.
   const stack =
     import.meta.env.DEV && !isRouteErrorResponse(error) && error instanceof Error ? error.stack : undefined;
@@ -177,7 +178,7 @@ export function ErrorPage({ error }: { error: unknown }) {
         <h1 className="error-page__title">{title}</h1>
         <p className="error-page__words">{words}</p>
         <div className="error-page__ways">
-          <ButtonLink to={dayPath(TODAY)}>See what's showing</ButtonLink>
+          <ButtonLink to={nowShowingPath()}>See what's showing</ButtonLink>
           {links.map((link) => (
             <TextLink key={link.to} to={link.to} reloadDocument={link.reload}>
               {link.label}

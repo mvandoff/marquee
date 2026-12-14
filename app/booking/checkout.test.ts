@@ -1,6 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { cardEnding, checkPayment, isBookingId, shapeExpiry, type Payment } from "./checkout";
 
+/** The day the tests were written for. */
+const TODAY = "2026-12-13";
+
 const good: Payment = {
   name: "Alex Morgan",
   email: "alex.morgan@example.com",
@@ -11,7 +14,7 @@ const good: Payment = {
 
 describe("checkPayment", () => {
   test("finds nothing wrong with a payment filled in properly", () => {
-    expect(checkPayment(good)).toEqual({});
+    expect(checkPayment(good, TODAY)).toEqual({});
   });
 
   test("allows for how people type: spaces around, hyphens in the card, a one-digit month", () => {
@@ -22,19 +25,19 @@ describe("checkPayment", () => {
         card: "4242-4242-4242-4242",
         expiry: " 8 / 28 ",
         securityCode: " 1234 ",
-      }),
+      }, TODAY),
     ).toEqual({});
   });
 
   test("names every field left empty", () => {
-    const errors = checkPayment({ name: " ", email: "", card: "", expiry: "", securityCode: "" });
+    const errors = checkPayment({ name: " ", email: "", card: "", expiry: "", securityCode: "" }, TODAY);
     expect(Object.keys(errors).sort()).toEqual(["card", "email", "expiry", "name", "securityCode"]);
     expect(errors.name).toBe("Enter the name the booking is under.");
     expect(errors.email).toBe("Enter an email address. We send the tickets to it.");
   });
 
   test("says what this email address lacks", () => {
-    const mistake = (email: string) => checkPayment({ ...good, email }).email;
+    const mistake = (email: string) => checkPayment({ ...good, email }, TODAY).email;
     expect(mistake("alex morgan@example.com")).toBe("An email address has no spaces in it.");
     expect(mistake("alex.morgan")).toBe("This has no @. An email address looks like name@example.com.");
     expect(mistake("alex@morgan@example.com")).toBe("This has two @s. An email address has one.");
@@ -45,7 +48,7 @@ describe("checkPayment", () => {
   });
 
   test("wants a card number of 13 to 19 digits, and says how many this one has", () => {
-    const mistake = (card: string) => checkPayment({ ...good, card }).card;
+    const mistake = (card: string) => checkPayment({ ...good, card }, TODAY).card;
     expect(mistake("4242 4242 424")).toBe("A card number has 13 to 19 digits. This one has 11.");
     expect(mistake("4242 4242 4242 4242 4242")).toBe("A card number has 13 to 19 digits. This one has 20.");
     expect(mistake("4242 4242 4242 424x")).toBe("A card number is digits only.");
@@ -54,17 +57,17 @@ describe("checkPayment", () => {
   });
 
   test("wants an expiration date written as a month and a year, not yet past", () => {
-    const mistake = (expiry: string) => checkPayment({ ...good, expiry }).expiry;
+    const mistake = (expiry: string) => checkPayment({ ...good, expiry }, TODAY).expiry;
     expect(mistake("13/28")).toBe("Write the expiration date as month and year, like 08/28.");
     expect(mistake("00/28")).toBe("Write the expiration date as month and year, like 08/28.");
     expect(mistake("August 2028")).toBe("Write the expiration date as month and year, like 08/28.");
     expect(mistake("11/26")).toBe("This card has expired. Use another one.");
-    // The card is good to the end of the month on it: the fixture's today is 13 December 2026.
+    // The card is good to the end of the month on it, and today is 13 December 2026.
     expect(mistake("12/26")).toBeUndefined();
   });
 
   test("wants a security code of 3 or 4 digits", () => {
-    const mistake = (securityCode: string) => checkPayment({ ...good, securityCode }).securityCode;
+    const mistake = (securityCode: string) => checkPayment({ ...good, securityCode }, TODAY).securityCode;
     expect(mistake("12")).toBe("A security code has 3 or 4 digits. This one has 2.");
     expect(mistake("12345")).toBe("A security code has 3 or 4 digits. This one has 5.");
     expect(mistake("1234")).toBeUndefined();
@@ -102,7 +105,7 @@ describe("shapeExpiry", () => {
   const paste = (text: string): Field => shapeExpiry(text, text.length, "insertFromPaste");
 
   /** Whether Pay takes the date as written. */
-  const accepted = (expiry: string) => checkPayment({ ...good, expiry }).expiry === undefined;
+  const accepted = (expiry: string) => checkPayment({ ...good, expiry }, TODAY).expiry === undefined;
 
   test("puts the slash after the month as the second digit is typed", () => {
     expect(type("0")).toEqual({ value: "0", caret: 1 });

@@ -18,7 +18,7 @@ bun run dev
 
 The app is then at `http://localhost:5173`.
 
-The calendar is pinned: the app's today is Sunday 13 December 2026, whatever the date, so the week on sale is always 13 to 19 December 2026. A hold's ten minutes run on the database's real clock all the same.
+The seed has showings for 13 to 22 December 2026, and the week on sale is today and the six days after it. Today is the real date in New York (the cinemas' time zone) while that week fits in those days, which is 13 to 16 December 2026; on any other date it is Sunday 13 December 2026, so the site always opens on a full week. The server decides what today is, and the pages get it from it. To see a particular day, set `MARQUEE_TODAY`, as in `MARQUEE_TODAY=2026-12-15 bun run dev`: it follows the same rule, so a date whose week runs past the 22nd gives the 13th. The tests set it to 2026-12-13. A hold's ten minutes run on the database's real clock all the same.
 
 | Script | What it does |
 | --- | --- |
@@ -29,7 +29,7 @@ The calendar is pinned: the app's today is Sunday 13 December 2026, whatever the
 | `bun test` | Run the tests, against the `marquee_test` database |
 | `bun run db:create` | Create the `marquee` and `marquee_test` databases, if they aren't there |
 | `bun run db:migrate` | Bring the schema up to date |
-| `bun run db:seed` | Empty the tables and fill them with a week of showings at all 8 cinemas |
+| `bun run db:seed` | Empty the tables and fill them with showings for 13 to 22 December 2026 at all 8 cinemas |
 | `bun run db:reset` | Drop every table, then migrate and seed |
 
 In production, `server.js` sits behind a proxy on the same machine that ends TLS, such as Caddy. It trusts the proxy's `X-Forwarded-Proto` only from loopback, so a request that came over HTTPS is treated as one, its cookies are Secure, and its forms pass React Router's check that a post comes from the site's own origin.
@@ -44,7 +44,7 @@ bun run db:migrate
 bun run db:seed
 ```
 
-Each of the three is safe to run again. The schema is the SQL in `db/migrations`, and the seed takes a second or two. Seeding starts the week over: it empties the tables, bookings made since included.
+Each of the three is safe to run again. The schema is the SQL in `db/migrations`, and the seed takes a few seconds. Seeding starts over: it empties the tables, bookings made since included, and writes the same rows whatever the date.
 
 A hosted server, such as Amazon RDS, takes only connections over TLS. The URL says so itself, naming the certificate authority to check the server against:
 

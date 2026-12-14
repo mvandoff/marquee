@@ -4,7 +4,7 @@ import { data, redirect } from "react-router";
 import type { Route } from "./+types/showing";
 import { createHold } from "~/booking/checkout.server";
 import { clockTime, weekdayName } from "~/booking/format";
-import { getShowingMiss } from "~/booking/missing";
+import { getShowingMiss } from "~/booking/missing.server";
 import { afterHold, readOwnHold } from "~/booking/own-hold";
 import { dayPath } from "~/booking/paths";
 import { overHttps } from "~/booking/preferences";
@@ -14,7 +14,7 @@ import { BookingOrder } from "~/components/booking-order/booking-order";
 import { SeatLegend, SeatMap, type LegendEntry, type SeatState } from "~/components/seat-map/seat-map";
 import { SeatTaken } from "~/components/seat-taken/seat-taken";
 import { BackLink } from "~/components/text-link/text-link";
-import { TODAY } from "~/data/calendar";
+import { useToday } from "~/components/use-today";
 import { rooms, type Room } from "~/data/rooms";
 import "./showing.css";
 
@@ -109,6 +109,7 @@ function soldOutWords(showing: SeatPicker["showing"], elsewhere: SeatPicker["els
 
 function Picker({ showing, picked, justTaken, replacement, elsewhere }: SeatPicker) {
   const room = rooms[showing.room];
+  const today = useToday();
   const [yours, setYours] = useState(picked);
   const [lost, setLost] = useState(justTaken);
   const [atLimit, setAtLimit] = useState(false);
@@ -164,8 +165,8 @@ function Picker({ showing, picked, justTaken, replacement, elsewhere }: SeatPick
   return (
     <main className="page showing">
       <div className="showing__room">
-        <BackLink to={dayPath(showing.date)}>
-          {showing.date === TODAY ? "Today" : weekdayName(showing.date)}'s showings
+        <BackLink to={dayPath(showing.date, today)}>
+          {showing.date === today ? "Today" : weekdayName(showing.date)}'s showings
         </BackLink>
 
         {/* One slot, the same height whichever fills it, so the room below never moves. */}
