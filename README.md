@@ -6,7 +6,7 @@ Built with React Router (framework mode, server-side rendered) and TypeScript. D
 
 ## Running it
 
-Needs [Bun](https://bun.sh) and PostgreSQL: the showings, their seats and every booking are in the database, so it comes first. [Database](#database) below says which server it uses.
+Needs [Bun](https://bun.sh) and PostgreSQL: the showings, their seats and every booking are in the database, so it comes first. [Database](#database) below says which server it uses. Serving the production build, `bun run start`, also needs [Node.js](https://nodejs.org) 22.22 or later: Node serves it, since Bun can't yet run React's server renderer in production mode.
 
 ```bash
 bun install
@@ -25,7 +25,7 @@ The calendar is pinned: the app's today is Sunday 13 December 2026, whatever the
 | `bun run dev` | Development server with hot reload |
 | `bun run typecheck` | Generate route types and type-check |
 | `bun run build` | Production build |
-| `bun run start` | Serve the production build |
+| `bun run start` | Serve the production build, on Node, at `http://localhost:3000` (or `PORT`) |
 | `bun test` | Run the tests, against the `marquee_test` database |
 | `bun run db:create` | Create the `marquee` and `marquee_test` databases, if they aren't there |
 | `bun run db:migrate` | Bring the schema up to date |
@@ -43,6 +43,14 @@ bun run db:seed
 ```
 
 Each of the three is safe to run again. The schema is the SQL in `db/migrations`, and the seed takes a second or two. Seeding starts the week over: it empties the tables, bookings made since included.
+
+A hosted server, such as Amazon RDS, takes only connections over TLS. The URL says so itself, naming the certificate authority to check the server against:
+
+```bash
+DATABASE_URL='postgres://marquee:password@marquee.abc123.us-east-1.rds.amazonaws.com:5432/marquee?sslmode=verify-full&sslrootcert=/path/to/global-bundle.pem'
+```
+
+`sslmode=verify-full` checks that the server's certificate comes from that authority and names the host. For RDS, `sslrootcert` is Amazon's bundle, [global-bundle.pem](https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem), saved where the app can read it. In a shell, quote the URL, for its `&`; in `.env` it needs no quotes. A password with characters like `@`, `/` or `#` in it needs them percent-encoded.
 
 `bun run dev`, the `db:` scripts and the tests read `.env`. `bun run start` does not: give it the variable itself, as in `DATABASE_URL=postgres://… bun run start`.
 

@@ -1,6 +1,9 @@
-import { beforeEach, expect, test } from "bun:test";
-import type pg from "pg";
-import { pool, transaction, type Transaction } from "./pool";
+import { beforeEach, describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import pg from "pg";
+import { newPool, pool, transaction, type Transaction } from "./pool";
 import { emptyTestDatabase } from "./testing";
 
 beforeEach(emptyTestDatabase);
@@ -124,4 +127,52 @@ test("a date and a time come back as the app writes them, not as a Date", async 
   await pool.query(showtime, ["broad-street-1218-2-1345"]);
   const { rows } = await pool.query("SELECT date, time FROM showtimes");
   expect(rows).toEqual([{ date: "2026-12-18", time: "13:45" }]);
+});
+
+describe("a pool on a database that requires TLS, as a hosted one does", () => {
+  // Stands in for a CA bundle, such as Amazon RDS's global-bundle.pem: pg only reads the file here.
+  const CA = "-----BEGIN CERTIFICATE-----\nnot a real certificate\n-----END CERTIFICATE-----\n";
+  const HOST = "marquee.abc123.us-east-1.rds.amazonaws.com";
+
+  /** The TLS options of the connections a pool on `url` opens. Nothing connects. */
+  function tlsOf(url: string) {
+    const tlsPool = newPool(url);
+    // The pool makes each connection a Client from its options, as here.
+    const client = new pg.Client(tlsPool.options);
+    void tlsPool.end();
+    return { host: client.host, database: client.database, ssl: client.ssl as unknown };
+  }
+
+  test("verifies the server against the CA the URL names, from the URL alone", () => {
+    const dir = mkdtempSync(join(tmpdir(), "marquee-ca-"));
+    try {
+      const bundle = join(dir, "global-bundle.pem");
+      writeFileSync(bundle, CA);
+
+      // Only the CA: TLS's own checks stay on, the certificate's chain and that it names the host.
+      // No rejectUnauthorized: false, and no checkServerIdentity of pg's own to skip the name.
+      expect(tlsOf(`postgres://marquee:secret@${HOST}:5432/marquee?sslmode=verify-full&sslrootcert=${bundle}`)).toEqual({
+        host: HOST,
+        database: "marquee",
+        ssl: { ca: CA },
+      });
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
+  });
+
+  test("fails a query, rather than connect unverified, when the CA file the URL names isn't there", async () => {
+    // Pointed at the local server, which would take the connection without TLS: it never gets the chance.
+    const missing = newPool("postgres://localhost:5432/marquee?sslmode=verify-full&sslrootcert=/nowhere/global-bundle.pem");
+    try {
+      // pg throws before it returns a promise: in the app's async code that is a rejection all the same.
+      await expect((async () => missing.query("SELECT 1"))()).rejects.toThrow(/ENOENT/);
+    } finally {
+      await missing.end();
+    }
+  });
+
+  test("is plain, with no TLS, for a URL that asks for none, as on localhost", () => {
+    expect(tlsOf("postgres://localhost:5432/marquee").ssl).toBe(false);
+  });
 });

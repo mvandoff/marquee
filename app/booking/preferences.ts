@@ -29,6 +29,18 @@ export function readCookies(header: string | null): Map<string, string> {
   return cookies;
 }
 
+/**
+ * Whether the browser reached the site over HTTPS, so its cookies can be Secure. In production the
+ * app listens on plain HTTP behind a proxy that ends TLS and says so in X-Forwarded-Proto. On
+ * localhost there is no proxy and no TLS, and a browser may drop a Secure cookie there.
+ */
+export function overHttps(request: Request): boolean {
+  if (new URL(request.url).protocol === "https:") return true;
+  // A chain of proxies lists one scheme each: the first is the one the browser used.
+  const forwarded = request.headers.get("X-Forwarded-Proto")?.split(",")[0].trim().toLowerCase();
+  return forwarded === "https";
+}
+
 export function isTheme(value: unknown): value is Theme {
   return value === "light" || value === "dark";
 }
@@ -42,7 +54,7 @@ export function readPreferences(cookieHeader: string | null): Preferences {
   };
 }
 
-/** A Set-Cookie value that keeps a preference for a year. */
-export function preferenceCookie(name: "theme" | "cinema", value: string): string {
-  return `${name}=${encodeURIComponent(value)}; Path=/; Max-Age=${ONE_YEAR}; SameSite=Lax`;
+/** A Set-Cookie value that keeps a preference for a year: Secure when the request came over HTTPS. */
+export function preferenceCookie(name: "theme" | "cinema", value: string, { secure = false } = {}): string {
+  return `${name}=${encodeURIComponent(value)}; Path=/; Max-Age=${ONE_YEAR}; SameSite=Lax${secure ? "; Secure" : ""}`;
 }

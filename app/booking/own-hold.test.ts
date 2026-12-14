@@ -17,6 +17,13 @@ describe("the cookie that says which hold is this browser's", () => {
     );
   });
 
+  test("is Secure only when asked for, as it is over HTTPS", () => {
+    expect(ownHoldCookie(MATINEE, BOOKING, { secure: true })).toBe(
+      `hold-${MATINEE}=${BOOKING}; Path=/; Max-Age=${HOLD_SECONDS}; HttpOnly; SameSite=Lax; Secure`,
+    );
+    expect(ownHoldCookie(MATINEE, BOOKING, { secure: false })).not.toContain("Secure");
+  });
+
   test("is read back for the showing it was set for", () => {
     const sent = [ownHoldCookie(MATINEE, BOOKING), ownHoldCookie(EVENING, OTHER)].map((cookie) => cookie.split(";")[0]);
     const header = `theme=dark; ${sent.join("; ")}; cinema=broad-street`;
@@ -62,6 +69,9 @@ describe("afterHold", () => {
       path: `/checkout/${BOOKING}`,
       headers: { "Set-Cookie": ownHoldCookie(MATINEE, BOOKING) },
     });
+    expect(afterHold(held, { secure: true }).headers).toEqual({
+      "Set-Cookie": ownHoldCookie(MATINEE, BOOKING, { secure: true }),
+    });
   });
 
   test("goes back to the seat picker when seats were refused, with the ones that went named", () => {
@@ -72,11 +82,11 @@ describe("afterHold", () => {
   });
 
   test("goes back to the seat picker with what was asked for when that was no choice a booking can hold", () => {
-    expect(afterHold({ state: "invalid", showing, unknown: ["Z9"] }, ["F7", "Z9"])).toEqual({
+    expect(afterHold({ state: "invalid", showing, unknown: ["Z9"] }, { asked: ["F7", "Z9"] })).toEqual({
       path: `/showings/${MATINEE}?seats=F7,Z9`,
       headers: {},
     });
-    expect(afterHold({ state: "too-many", showing, most: 8 }, ["F1", "F2"])).toEqual({
+    expect(afterHold({ state: "too-many", showing, most: 8 }, { asked: ["F1", "F2"] })).toEqual({
       path: `/showings/${MATINEE}?seats=F1,F2`,
       headers: {},
     });

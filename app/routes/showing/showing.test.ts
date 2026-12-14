@@ -6,7 +6,7 @@ import { activeSeats, addShowtimes, claim, count, everything, sellAtBoxOffice, s
 import { rooms } from "~/data/rooms";
 import { emptyTestDatabase } from "../../../db/testing";
 import { call, cookiesFrom, type Answer } from "../testing";
-import { action, loader } from "./showing";
+import { action, headers, loader } from "./showing";
 
 const MATINEE = "broad-street-1218-2-1345";
 const EVENING = "broad-street-1218-2-2015";
@@ -40,6 +40,22 @@ describe("continuing to checkout", () => {
   test("tells the browser the hold is its own, in a cookie for this showing", async () => {
     const answer = await post("F7,F8");
     expect(answer.cookies).toEqual([`hold-${MATINEE}=${bookingOf(answer)}; Path=/; Max-Age=600; HttpOnly; SameSite=Lax`]);
+  });
+
+  test("makes that cookie Secure when the proxy in front says the browser came over HTTPS, and only then", async () => {
+    const overHttps = await call(action, PICKER, {
+      params: { id: MATINEE },
+      form: { seats: "F7" },
+      headers: { "X-Forwarded-Proto": "https" },
+    });
+    expect(overHttps.cookies).toEqual([`hold-${MATINEE}=${bookingOf(overHttps)}; Path=/; Max-Age=600; HttpOnly; SameSite=Lax; Secure`]);
+
+    const overHttp = await call(action, PICKER, {
+      params: { id: EVENING },
+      form: { seats: "F7" },
+      headers: { "X-Forwarded-Proto": "http" },
+    });
+    expect(overHttp.cookies[0]).not.toContain("Secure");
   });
 
   test("goes back to the picker when someone else has a seat, naming it, and holds nothing", async () => {
@@ -152,4 +168,8 @@ describe("a customer who already holds seats at the showing", () => {
       expect(await post("F7", cookie)).toMatchObject({ status: 302, location: `${PICKER}?taken=F7` });
     }
   });
+});
+
+test("the picker is never kept by a shared cache: it shows this browser's own hold", () => {
+  expect(new Headers(headers()).get("Cache-Control")).toBe("private, no-store");
 });

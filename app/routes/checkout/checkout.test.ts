@@ -7,7 +7,7 @@ import { activeSeats, addShowtimes, count, endHoldIn, everything, PAYMENT, runOu
 import { getTicket } from "~/booking/tickets.server";
 import { emptyTestDatabase } from "../../../db/testing";
 import { call, type Answer } from "../testing";
-import { action, loader } from "./checkout";
+import { action, headers, loader } from "./checkout";
 
 const MATINEE = "broad-street-1218-2-1345";
 const PICKER = `/showings/${MATINEE}`;
@@ -173,6 +173,21 @@ describe("holding the seats again", () => {
     expect(await activeSeats(MATINEE)).toEqual({ F7: fresh, F8: fresh });
     expect((await open(fresh)).data.secondsLeft).toBeGreaterThanOrEqual(599);
     expect(answer.cookies[0]).toStartWith(`hold-${MATINEE}=${fresh};`);
+    expect(answer.cookies[0]).not.toContain("Secure");
+  });
+
+  test("makes the new hold's cookie Secure when the browser came over HTTPS", async () => {
+    const old = await hold();
+    await runOut(old);
+
+    const answer = await call(action, `/checkout/${old}`, {
+      params: { bookingId: old },
+      form: again,
+      headers: { "X-Forwarded-Proto": "https" },
+    });
+
+    expect(answer.cookies[0]).toStartWith(`hold-${MATINEE}=${bookingOf(answer)};`);
+    expect(answer.cookies[0]).toEndWith("; Secure");
   });
 
   test("goes to the picker, naming the seats that went, when someone took them in the meantime", async () => {
@@ -240,4 +255,8 @@ describe("changing seats", () => {
   test("is a 404 for a booking there isn't", async () => {
     expect(await post(NO_SUCH_BOOKING, change)).toMatchObject({ status: 404, data: { kind: "page" } });
   });
+});
+
+test("checkout is never kept by a shared cache: it is one booking's hold and payment form", () => {
+  expect(new Headers(headers()).get("Cache-Control")).toBe("private, no-store");
 });

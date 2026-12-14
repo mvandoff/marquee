@@ -8,6 +8,7 @@ import { clockTime, list, money } from "~/booking/format";
 import { missingPage } from "~/booking/missing";
 import { afterHold } from "~/booking/own-hold";
 import { checkoutPath, showingPath, ticketPath } from "~/booking/paths";
+import { overHttps } from "~/booking/preferences";
 import { acrossWords, depthWords } from "~/booking/seats";
 import { BookingOrder, Countdown } from "~/components/booking-order/booking-order";
 import { useHold } from "~/components/booking-order/use-hold";
@@ -78,7 +79,7 @@ export async function action({ params, request }: Route.ActionArgs) {
     const result = await holdAgain(params.bookingId);
     if (result.state === "not-found") throw data(missingPage, { status: 404 });
     if (result.state === "already-confirmed") return redirect(ticketPath(result.code));
-    const { path, headers } = afterHold(result);
+    const { path, headers } = afterHold(result, { secure: overHttps(request) });
     return redirect(path, { headers });
   }
 
@@ -113,6 +114,11 @@ export function shouldRevalidate({ actionStatus, defaultShouldRevalidate }: Shou
 export const handle = {
   cinema: (data: Awaited<ReturnType<typeof loader>> | undefined) => data?.order.showing.cinema,
 } satisfies HeaderHandle;
+
+// The page is one booking's, the hold it is checking out and its payment form: no shared cache may keep it.
+export function headers(): HeadersInit {
+  return { "Cache-Control": "private, no-store" };
+}
 
 export function meta({ loaderData }: Route.MetaArgs) {
   if (!loaderData) return [{ title: "Marquee Cinemas" }];

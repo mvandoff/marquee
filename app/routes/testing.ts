@@ -8,6 +8,8 @@ type Asked = {
   form?: Record<string, string>;
   /** The Cookie header the browser would send. */
   cookie?: string;
+  /** Any other headers the request comes with, as a proxy in front of the app would add them. */
+  headers?: Record<string, string>;
 };
 
 export type Answer = {
@@ -24,8 +26,12 @@ export type Answer = {
  * Calls a loader or action at `path` and answers with what it returned or threw: a redirect, a
  * `data()` with its status, or plain data, which is a 200.
  */
-export async function call(handler: (args: never) => unknown, path: string, { params, form, cookie }: Asked): Promise<Answer> {
-  const headers = new Headers(cookie ? { Cookie: cookie } : undefined);
+export async function call(
+  handler: (args: never) => unknown,
+  path: string,
+  { params, form, cookie, headers: extra }: Asked,
+): Promise<Answer> {
+  const headers = new Headers({ ...extra, ...(cookie ? { Cookie: cookie } : undefined) });
   const request = new Request(`http://localhost${path}`, form ? { method: "POST", body: new URLSearchParams(form), headers } : { headers });
 
   let result: unknown;

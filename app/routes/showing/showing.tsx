@@ -7,6 +7,7 @@ import { clockTime, weekdayName } from "~/booking/format";
 import { getShowingMiss } from "~/booking/missing";
 import { afterHold, readOwnHold } from "~/booking/own-hold";
 import { dayPath } from "~/booking/paths";
+import { overHttps } from "~/booking/preferences";
 import { leftByKind, MAX_SEATS, type SeatPicker } from "~/booking/seats";
 import { getSeatPicker } from "~/booking/seats.server";
 import { BookingOrder } from "~/components/booking-order/booking-order";
@@ -40,8 +41,13 @@ export async function action({ params, request }: Route.ActionArgs) {
   const seats = String(form.get("seats") ?? "").split(",").filter(Boolean);
   const result = await createHold(params.id, seats, readOwnHold(request.headers.get("Cookie"), params.id));
   if (result.state === "not-found") throw data(await getShowingMiss(params.id), { status: 404 });
-  const { path, headers } = afterHold(result, seats);
+  const { path, headers } = afterHold(result, { asked: seats, secure: overHttps(request) });
   return redirect(path, { headers });
+}
+
+// The page shows this browser's own hold, from its cookie: no shared cache may keep it.
+export function headers(): HeadersInit {
+  return { "Cache-Control": "private, no-store" };
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {

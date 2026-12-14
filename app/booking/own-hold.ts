@@ -20,25 +20,30 @@ export function readOwnHold(cookieHeader: string | null, showingId: string): str
   return id && isBookingId(id) ? id : null;
 }
 
-/** A Set-Cookie value that says a hold is this browser's, for as long as the hold can last. */
-export function ownHoldCookie(showingId: string, bookingId: string): string {
-  return `${cookieName(showingId)}=${bookingId}; Path=/; Max-Age=${HOLD_SECONDS}; HttpOnly; SameSite=Lax`;
+/**
+ * A Set-Cookie value that says a hold is this browser's, for as long as the hold can last. Secure
+ * when the request came over HTTPS: whoever has the id has the hold, so it never goes out in clear.
+ */
+export function ownHoldCookie(showingId: string, bookingId: string, { secure = false } = {}): string {
+  const cookie = `${cookieName(showingId)}=${bookingId}; Path=/; Max-Age=${HOLD_SECONDS}; HttpOnly; SameSite=Lax`;
+  return secure ? `${cookie}; Secure` : cookie;
 }
 
 /**
  * Where asking for seats leads, and the headers to go there with. Held, to checkout on the new
  * booking, which the browser is told is its own. Refused, back to the seat picker with the seats
  * that went named. A choice no booking can hold (`asked`: no seats, unknown ones, too many) goes
- * back to the picker too, which opens on what it can keep of it.
+ * back to the picker too, which opens on what it can keep of it. `secure`, when the request came
+ * over HTTPS, makes the cookie Secure.
  */
 export function afterHold(
   result: Exclude<HoldResult, { state: "not-found" }>,
-  asked: string[] = [],
+  { asked = [], secure = false }: { asked?: string[]; secure?: boolean } = {},
 ): { path: string; headers: Record<string, string> } {
   if (result.state === "held") {
     return {
       path: checkoutPath(result.bookingId),
-      headers: { "Set-Cookie": ownHoldCookie(result.order.showing.id, result.bookingId) },
+      headers: { "Set-Cookie": ownHoldCookie(result.order.showing.id, result.bookingId, { secure }) },
     };
   }
   if (result.state === "refused") {

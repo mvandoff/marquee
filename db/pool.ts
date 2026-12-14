@@ -8,8 +8,13 @@ import { databaseUrl } from "./config";
 pg.types.setTypeParser(pg.types.builtins.DATE, (value) => value);
 pg.types.setTypeParser(pg.types.builtins.TIME, (value) => value.slice(0, 5));
 
-function newPool(): pg.Pool {
-  const pool = new pg.Pool({ connectionString: databaseUrl() });
+/**
+ * A pool on the database a URL names. The URL carries everything, TLS included: pg reads
+ * `sslmode` and `sslrootcert` from it, so `?sslmode=verify-full&sslrootcert=/path/to/ca.pem`
+ * verifies the server's certificate, and its host name, against that CA.
+ */
+export function newPool(url = databaseUrl()): pg.Pool {
+  const pool = new pg.Pool({ connectionString: url });
   // An idle connection the server drops is replaced on the next query. Unheard, its error would stop the process.
   pool.on("error", (error) => console.error(`Lost a database connection: ${error.message}`));
   return pool;

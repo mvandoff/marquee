@@ -44,7 +44,8 @@ function HouseLight({ shining }: { shining: boolean }) {
 function chooseTheme(event: React.MouseEvent, theme: Theme) {
   // With scripting, the switch sets the cookie and the page itself. Without, the form posts.
   event.preventDefault();
-  document.cookie = `theme=${theme}; Path=/; Max-Age=31536000; SameSite=Lax`;
+  const secure = location.protocol === "https:" ? "; Secure" : "";
+  document.cookie = `theme=${theme}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
   document.documentElement.dataset.theme = theme;
 }
 
