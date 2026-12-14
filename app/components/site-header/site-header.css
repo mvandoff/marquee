@@ -121,9 +121,10 @@
 }
 
 /*
- * The two switches stand in one place, each as wide as the longer of their labels. The one for
- * the theme already on is out of sight but keeps its room, so the control is the same size in
- * both themes and nothing in the header moves when the lights change.
+ * The two switches stand in one place, which is as wide as the longer of their labels. The one
+ * for the theme already on is out of sight but keeps its room, so nothing else in the header
+ * moves when the lights change. Each switch, and the line under it, is only as wide as its own
+ * label, set against the header's end edge.
  */
 .site-header__lights {
   display: grid;
@@ -132,6 +133,7 @@
 
 .site-header__light {
   grid-area: 1 / 1;
+  justify-self: end;
   display: flex;
   visibility: hidden;
   align-items: center;
