@@ -1,14 +1,14 @@
-# Marquee Cinemas: online seat booking
+# Marquee Cinemas
 
-Live at [marquee.matthewvandoff.com](https://marquee.matthewvandoff.com). It is a demo on one small box. Its bookings are real rows in its database, shared by everyone who visits, so some seats may already be taken. The Terraform that builds it, and how it runs, are in [infra/README.md](infra/README.md).
+Online seat booking for Marquee Cinemas. Customers browse showings, pick seats, and book them.
 
-Online seat booking for Marquee Cinemas: a customer sees a showing, picks a seat, and books it — and the same seat is never sold twice.
+Live demo: [marquee.matthewvandoff.com](https://marquee.matthewvandoff.com) (shared database, so some seats may already be taken). Terraform and deployment details are in [infra/README.md](infra/README.md).
 
-Built with React Router (framework mode, server-side rendered) and TypeScript. Desktop-first for now (designed at 1440×900, in light and dark themes).
+Built with React Router (framework mode, SSR), TypeScript, and PostgreSQL. Desktop-first (designed at 1440×900, light and dark themes).
 
-## Running it
+## Getting started
 
-Needs [Bun](https://bun.sh) and PostgreSQL: the showings, their seats and every booking are in the database, so it comes first. [Database](#database) below says which server it uses. Serving the production build, `bun run start`, also needs [Node.js](https://nodejs.org) 22.22 or later: Node serves it, since Bun can't yet run React's server renderer in production mode.
+Requires [Bun](https://bun.sh) and PostgreSQL 14+. Running the production server (`bun run start`) also requires [Node.js](https://nodejs.org) 22.22+, since Bun doesn't yet support React's production server renderer.
 
 ```bash
 bun install
@@ -18,145 +18,71 @@ bun run db:seed
 bun run dev
 ```
 
-The app is then at `http://localhost:5173`.
+Open `http://localhost:5173`.
 
-The seed has showings for 13 to 22 December 2026, and the week on sale is today and the six days after it. Today is the real date in New York (the cinemas' time zone) while that week fits in those days, which is 13 to 16 December 2026; on any other date it is Sunday 13 December 2026, so the site always opens on a full week. The server decides what today is, and the pages get it from it. To see a particular day, set `MARQUEE_TODAY`, as in `MARQUEE_TODAY=2026-12-15 bun run dev`: it follows the same rule, so a date whose week runs past the 22nd gives the 13th. The tests set it to 2026-12-13. A hold's ten minutes run on the database's real clock all the same.
+By default, the app connects to PostgreSQL on `localhost:5432` as your OS user with no password (matching a default [Postgres.app](https://postgresapp.com) setup). To use another database (including a TLS-only host like RDS), copy `.env.example` to `.env` and update `DATABASE_URL` and `TEST_DATABASE_URL`. `bun run start` doesn't load `.env`, so pass `DATABASE_URL` in the environment when running it.
 
-| Script | What it does |
+### Seed data and dates
+
+`db:seed` wipes all tables and loads showings across 8 cinemas for Dec 13–22, 2026. The app displays a 7-day window starting from today in `America/New_York`, falling back to Dec 13, 2026 whenever that window wouldn't fit inside Dec 13–22. Override the date with `MARQUEE_TODAY=2026-12-15 bun run dev` (hold timers still use the real database clock).
+
+### Scripts
+
+| Script | Description |
 | --- | --- |
-| `bun run dev` | Development server with hot reload |
-| `bun run typecheck` | Generate route types and type-check |
+| `bun run dev` | Dev server with hot reload (`http://localhost:5173`) |
+| `bun run typecheck` | Generate route types and run `tsc` |
 | `bun run build` | Production build |
-| `bun run start` | Serve the production build on Node with `server.js`, at `http://localhost:3000` (or `PORT` and `HOST`) |
-| `bun test` | Run the tests, against the `marquee_test` database |
-| `bun run db:create` | Create the `marquee` and `marquee_test` databases, if they aren't there |
-| `bun run db:migrate` | Bring the schema up to date |
-| `bun run db:seed` | Empty the tables and fill them with showings for 13 to 22 December 2026 at all 8 cinemas |
-| `bun run db:reset` | Drop every table, then migrate and seed |
+| `bun run start` | Serve the production build on Node (`http://localhost:3000`, or `PORT` / `HOST`) |
+| `bun test` | Run tests against `marquee_test` |
+| `bun run db:create` | Create `marquee` and `marquee_test` if missing |
+| `bun run db:migrate` | Run SQL migrations in `db/migrations` |
+| `bun run db:seed` | Wipe and re-seed all tables |
+| `bun run db:reset` | Drop all tables, migrate, and seed |
 
-In production, `server.js` sits behind a proxy on the same machine that ends TLS, such as Caddy. It trusts the proxy's `X-Forwarded-Proto` only from loopback, so a request that came over HTTPS is treated as one, its cookies are Secure, and its forms pass React Router's check that a post comes from the site's own origin.
+Tests only need `db:create`; they manage their own schema in `marquee_test` and refuse to run unless the database name ends in `_test`.
 
-## Database
+In production behind a local reverse proxy (such as Caddy), `server.js` trusts `X-Forwarded-Proto` from loopback so HTTPS requests get Secure cookies and pass React Router's origin checks.
 
-Needs PostgreSQL 14 or later. With nothing configured, it is the server on `localhost:5432`, as your own user with no password, which is how [Postgres.app](https://postgresapp.com) runs as installed. For another server, copy `.env.example` to `.env` and change the URLs in it.
+## JSON API
 
-```bash
-bun run db:create
-bun run db:migrate
-bun run db:seed
-```
+The booking service is also exposed as a JSON API under `/v1`. The web app and API share the same transactional layer, so seats can't be double-booked across them.
 
-Each of the three is safe to run again. The schema is the SQL in `db/migrations`, and the seed takes a few seconds. Seeding starts over: it empties the tables, bookings made since included, and writes the same rows whatever the date.
-
-A hosted server, such as Amazon RDS, takes only connections over TLS. The URL says so itself, naming the certificate authority to check the server against:
-
-```bash
-DATABASE_URL='postgres://marquee:password@marquee.abc123.us-east-1.rds.amazonaws.com:5432/marquee?sslmode=verify-full&sslrootcert=/path/to/global-bundle.pem'
-```
-
-`sslmode=verify-full` checks that the server's certificate comes from that authority and names the host. For RDS, `sslrootcert` is Amazon's bundle, [global-bundle.pem](https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem), saved where the app can read it. In a shell, quote the URL, for its `&`; in `.env` it needs no quotes. A password with characters like `@`, `/` or `#` in it needs them percent-encoded.
-
-`bun run dev`, the `db:` scripts and the tests read `.env`. `bun run start` does not: give it the variable itself, as in `DATABASE_URL=postgres://… bun run start`.
-
-The tests need only `db:create`: they build their own schema in `marquee_test` and empty it as they go. They refuse to run against a database whose name doesn't end in `_test`.
-
-## The API
-
-The booking service is also a JSON API under `/v1`, for a program rather than a person: a kiosk, a box office till, a partner's app. It is the same service the pages use, so between them the site and the API can't sell a seat twice either.
-
-| Endpoint | What it does |
+| Endpoint | Description |
 | --- | --- |
-| `GET /v1/showtimes/:id` | A showing: its cinema, film, date, time, screen, room and seat price |
-| `GET /v1/showtimes/:id/seats` | The showing's room in brief, and which seats are free and which are taken right now |
-| `POST /v1/bookings` | Holds seats for ten minutes, all of them or none |
-| `GET /v1/bookings/:id` | A booking as it stands |
-| `POST /v1/bookings/:id/confirm` | Pays for a hold, and the seats are sold |
-| `POST /v1/bookings/:id/cancel` | Gives a hold up, and its seats are back on sale at once |
+| `GET /v1/showtimes/:id` | Showtime metadata (cinema, film, date, time, screen, price) |
+| `GET /v1/showtimes/:id/seats` | Room layout summary and current seat availability |
+| `POST /v1/bookings` | Hold up to 8 seats for 10 minutes (all-or-nothing) |
+| `GET /v1/bookings/:id` | Current booking state (`Held`, `Confirmed`, `Cancelled`, or `Expired`) |
+| `POST /v1/bookings/:id/confirm` | Pay for a hold and confirm the booking |
+| `POST /v1/bookings/:id/cancel` | Release a hold immediately (idempotent) |
 
-A showing's id is the one in its page's address, like `broad-street-1218-2-1345`. A booking's id is all it takes to read, pay for or cancel the booking, as on the site. A booking's `status` is the database's word for it: `Held`, `Confirmed`, `Cancelled` or `Expired`. A hold is `Expired` the moment its time runs out.
-
-Hold two seats:
+Showtime IDs match the page URLs (e.g. `broad-street-1218-2-1345`).
 
 ```bash
+# Hold seats (returns 201 with bookingId and heldUntil)
 curl -X POST http://localhost:5173/v1/bookings \
   -H 'Content-Type: application/json' \
   -d '{"showtimeId": "broad-street-1218-2-1345", "seats": ["E5", "E6"]}'
-```
 
-```json
-201 Created
-Location: /v1/bookings/0b9d6c52-4f1e-4c8a-9d3e-2a7b1c5e8f40
-
-{
-  "bookingId": "0b9d6c52-4f1e-4c8a-9d3e-2a7b1c5e8f40",
-  "showtimeId": "broad-street-1218-2-1345",
-  "status": "Held",
-  "seats": ["E5", "E6"],
-  "totalCents": 2500,
-  "heldUntil": "2026-12-13T19:10:00.000Z",
-  "secondsLeft": 600
-}
-```
-
-Pay for them before the hold runs out:
-
-```bash
-curl -X POST http://localhost:5173/v1/bookings/0b9d6c52-4f1e-4c8a-9d3e-2a7b1c5e8f40/confirm \
+# Confirm before the 10-minute hold expires (returns 200 with confirmation code)
+curl -X POST http://localhost:5173/v1/bookings/<bookingId>/confirm \
   -H 'Content-Type: application/json' \
   -d '{"name": "Alex Morgan", "email": "alex@example.com", "card": "4242 4242 4242 4242", "expiry": "08/28", "securityCode": "123"}'
+
+# Or release the hold
+curl -X POST http://localhost:5173/v1/bookings/<bookingId>/cancel
 ```
 
-```json
-200 OK
+Errors return `{ "error": "<code>", "message": "<text>" }` along with any extra context (for example, `409` on taken seats returns `{ "error": "seats-taken", "message": "...", "taken": ["F8"], "kept": ["E7"] }`):
 
-{
-  "bookingId": "0b9d6c52-4f1e-4c8a-9d3e-2a7b1c5e8f40",
-  "code": "MQ9C-4HTW",
-  "status": "Confirmed",
-  "showtimeId": "broad-street-1218-2-1345",
-  "seats": ["E5", "E6"],
-  "paidCents": 2500,
-  "bookedAt": "2026-12-13T19:02:41.512Z"
-}
-```
+- `400`: malformed JSON (`bad-request`), invalid/excess seats (`invalid-seats`, `too-many-seats`), or invalid payment fields (`invalid-payment` with `errors`)
+- `404`: unknown showtime, booking, or route (`not-found`)
+- `405`: unsupported method (`method-not-allowed`, with `Allow` header)
+- `409`: seat taken (`seats-taken`), hold expired/cancelled (`hold-expired`, `hold-cancelled`), or already paid (`already-confirmed`, with `code`)
 
-Or give them up:
+## Credits
 
-```bash
-curl -X POST http://localhost:5173/v1/bookings/0b9d6c52-4f1e-4c8a-9d3e-2a7b1c5e8f40/cancel
-```
-
-```json
-200 OK
-
-{
-  "bookingId": "0b9d6c52-4f1e-4c8a-9d3e-2a7b1c5e8f40",
-  "showtimeId": "broad-street-1218-2-1345",
-  "status": "Cancelled",
-  "seats": ["E5", "E6"]
-}
-```
-
-Every error has the same shape: `error`, a code to match on, `message`, a sentence to show, and anything that says more. Asking for a seat someone else has, here E7 and F8 at the same showing, where the seeded booking MQ7F-3K92 owns F8:
-
-```json
-409 Conflict
-
-{ "error": "seats-taken", "message": "F8 is taken. Nothing was held.", "taken": ["F8"], "kept": ["E7"] }
-```
-
-| Status | When |
-| --- | --- |
-| `200 OK` | A read, a payment or a cancellation went through. Cancelling a hold already cancelled says so again. |
-| `201 Created` | The seats are held. `Location` is the booking. |
-| `400 Bad Request` | The body isn't JSON or isn't the shape asked for (`bad-request`); no seats, seats the room doesn't have, or more than 8 (`invalid-seats`, `too-many-seats`); the payment details have mistakes (`invalid-payment`, with `errors` by field). |
-| `404 Not Found` | No showing that can be booked or no booking has that id, or the API has nothing at the address (`not-found`). |
-| `405 Method Not Allowed` | The address doesn't take that method (`method-not-allowed`). `Allow` says which it does. |
-| `409 Conflict` | A seat is taken (`seats-taken`); the hold ran out (`hold-expired`) or was cancelled (`hold-cancelled`); the booking is already paid for (`already-confirmed`, with its `code`). |
-| `500 Internal Server Error` | Something went wrong on the server's side (`server-error`). Any address can answer with it. |
-
-## Film data and images
-
-The film details and the poster and backdrop images in `public/images/films` come from [The Movie Database (TMDB)](https://www.themoviedb.org). We use TMDB's images and film pages, not its API.
+Film metadata, posters, and backdrops in `public/images/films` come from [The Movie Database (TMDB)](https://www.themoviedb.org).
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.
