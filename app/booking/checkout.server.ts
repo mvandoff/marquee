@@ -78,8 +78,10 @@ export async function createHold(showingId: string, seatIds: string[], giveUp?: 
     );
 
     // The customer's own hold, kept to this transaction: paying for it or releasing it waits.
-    const own = giveUp ? await lockBooking(giveUp, tx) : null;
-    const mine = own && own.showtime_id === showingId && stateOf(own) === "held" ? own.seats : [];
+    // Only a booking at this showing is theirs here, and nothing at another showing is locked,
+    // so no one there is kept waiting and no two showings can wait on each other.
+    const own = giveUp ? await lockBooking(giveUp, tx, showingId) : null;
+    const mine = own && stateOf(own) === "held" ? own.seats : [];
 
     // Read behind the lock, in a statement of its own, so it sees every hold made before this one.
     const showing = await findShowing(showingId, tx);
@@ -187,11 +189,14 @@ async function findBooking(id: string, db: Database = pool): Promise<BookingRow 
 
 /**
  * Reads a booking and keeps it to this transaction until it ends: whoever else would confirm,
- * release or expire it waits, and then sees what this transaction did.
+ * release or expire it waits, and then sees what this transaction did. Given a showing, only a
+ * booking at that showing is read and locked: any other is null, and left as it is.
  */
-async function lockBooking(id: string, tx: Transaction): Promise<BookingRow | null> {
+async function lockBooking(id: string, tx: Transaction, showingId?: string): Promise<BookingRow | null> {
   if (!isBookingId(id)) return null;
-  const { rows } = await tx.query<BookingRow>(`${BOOKING} FOR UPDATE OF bookings`, [id]);
+  const { rows } = showingId
+    ? await tx.query<BookingRow>(`${BOOKING} AND bookings.showtime_id = $2 FOR UPDATE OF bookings`, [id, showingId])
+    : await tx.query<BookingRow>(`${BOOKING} FOR UPDATE OF bookings`, [id]);
   return rows[0] ?? null;
 }
 

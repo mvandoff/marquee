@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from "react";
-import { data, Form, redirect, type ShouldRevalidateFunctionArgs } from "react-router";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { data, Form, redirect, useNavigation, useRevalidator, type ShouldRevalidateFunctionArgs } from "react-router";
 
 import type { Route } from "./+types/checkout";
-import { HOLD_ENDING_SECONDS, HOLD_SECONDS, type Payment, type PaymentErrors } from "~/booking/checkout";
+import { HOLD_ENDING_SECONDS, HOLD_SECONDS, shapeExpiry, type Payment, type PaymentErrors } from "~/booking/checkout";
 import { confirmBooking, getCheckout, holdAgain, releaseHold } from "~/booking/checkout.server";
 import { clockTime, list, money } from "~/booking/format";
 import { missingPage } from "~/booking/missing";
@@ -128,12 +128,14 @@ function groupCardNumber(event: React.FormEvent<HTMLInputElement>) {
   input.value = input.value.replace(/\D/g, "").replace(/(\d{4})(?=\d)/g, "$1 ");
 }
 
-/** The slash after the month, "08/", as the second digit is typed or digits are pasted in. */
+/** "MM/YY" as it is typed or pasted in: the slash after the month, and only one. */
 function slashExpiry(event: React.FormEvent<HTMLInputElement>) {
   const input = event.currentTarget;
-  const adding = (event.nativeEvent as InputEvent).inputType?.startsWith("insert");
-  if (adding && /^\d{2,4}$/.test(input.value))
-    input.value = `${input.value.slice(0, 2)}/${input.value.slice(2)}`;
+  const caret = input.selectionStart ?? input.value.length;
+  const shaped = shapeExpiry(input.value, caret, (event.nativeEvent as InputEvent).inputType);
+  if (shaped.value === input.value && shaped.caret === caret) return;
+  input.value = shaped.value;
+  input.setSelectionRange(shaped.caret, shaped.caret);
 }
 
 /**
@@ -162,6 +164,45 @@ function whereTheyAre(room: Room, seats: RoomSeat[]): string {
   return `${list(ids)} ${verb} ${depthWords(room, seats[0].rowIndex)}, ${acrossWords(room, seats)}.`;
 }
 
+/**
+ * Once the hold has ended, asks the server again how the booking stands, since its seats may have
+ * gone to someone else since: when the page's own count runs out (`ranOut`), and whenever the
+ * customer comes back to the tab. The loader answers. Seats someone else has send the page to the
+ * picker to see which; seats still free leave the page as it is, and nothing more is asked until
+ * the customer comes back again. Nothing is asked while a form is on its way (`onItsWay`): its
+ * answer says how the booking stands.
+ */
+function useAskAgain(ended: boolean, ranOut: boolean, onItsWay: () => boolean) {
+  const { revalidate } = useRevalidator();
+  const navigation = useNavigation();
+  const asking = useRef(false);
+  const ask = useEffectEvent(() => {
+    if (asking.current || onItsWay() || navigation.state !== "idle") return;
+    asking.current = true;
+    revalidate().finally(() => {
+      asking.current = false;
+    });
+  });
+
+  useEffect(() => {
+    if (ranOut) ask();
+  }, [ranOut]);
+
+  useEffect(() => {
+    if (!ended) return;
+    // Coming back to the tab fires both: the second finds the first still asking.
+    const back = () => {
+      if (document.visibilityState === "visible") ask();
+    };
+    document.addEventListener("visibilitychange", back);
+    window.addEventListener("focus", back);
+    return () => {
+      document.removeEventListener("visibilitychange", back);
+      window.removeEventListener("focus", back);
+    };
+  }, [ended]);
+}
+
 function CheckoutPage({ loaderData, actionData }: Route.ComponentProps) {
   const { order } = loaderData;
   const { showing, seats } = order;
@@ -181,7 +222,12 @@ function CheckoutPage({ loaderData, actionData }: Route.ComponentProps) {
   // The page's forms all post here. From the moment one is sent until the page it leads to opens,
   // the redirect's load included, its button says so and none of them can be sent again.
   const self = checkoutPath(loaderData.bookingId);
-  const { sending, once } = useSending(self);
+  const { sending, send, onItsWay } = useSending(self);
+
+  // The page's own count ran out, where the server last said there was time left.
+  const ranOut = left <= 0 && loaderData.secondsLeft > 0;
+  useAskAgain(ended, ranOut, onItsWay);
+
   const intent = sending && String(sending.get("intent") ?? "pay");
   const paying = intent === "pay";
   const holding = intent === "hold-again";
@@ -232,7 +278,7 @@ function CheckoutPage({ loaderData, actionData }: Route.ComponentProps) {
           {/* Once the hold has ended the notice's buttons are the ways on; the slot stays, so nothing moves. */}
           <div className="checkout__back" data-hidden={ended || undefined}>
             {/* Going back gives the hold up, so the seats are on sale again at once. */}
-            <Form method="post" action={self} replace onSubmit={once}>
+            <Form method="post" action={self} onSubmit={send({ replace: true })}>
               <BackButton name="intent" value="change-seats" disabled={Boolean(sending)}>
                 Change seats
               </BackButton>
@@ -254,9 +300,7 @@ function CheckoutPage({ loaderData, actionData }: Route.ComponentProps) {
                       method="post"
                       action={self}
                       className="checkout__again"
-                      replace
-                      preventScrollReset
-                      onSubmit={once}
+                      onSubmit={send({ replace: true, preventScrollReset: true })}
                     >
                       <Button
                         type="submit"
@@ -299,8 +343,7 @@ function CheckoutPage({ loaderData, actionData }: Route.ComponentProps) {
             ref={form}
             noValidate
             // The ticket takes this page's place: a paid checkout is nowhere to come back to.
-            replace
-            onSubmit={once}
+            onSubmit={send({ replace: true })}
             onInput={() => setTyped(true)}
           >
             <fieldset className="checkout__fields" disabled={ended}>

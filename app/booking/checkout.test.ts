@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { cardEnding, checkPayment, isBookingId, type Payment } from "./checkout";
+import { cardEnding, checkPayment, isBookingId, shapeExpiry, type Payment } from "./checkout";
 
 const good: Payment = {
   name: "Alex Morgan",
@@ -84,4 +84,67 @@ test("isBookingId tells a booking's id from anything else an address could hold"
   expect(isBookingId("MQ7F-3K92")).toBe(false);
   expect(isBookingId("3f2b8c1e9a4d4e7f8b6a1c2d3e4f5a6b")).toBe(false);
   expect(isBookingId("3f2b8c1e-9a4d-4e7f-8b6a-1c2d3e4f5a6b' OR 1=1")).toBe(false);
+});
+
+describe("shapeExpiry", () => {
+  type Field = { value: string; caret: number };
+
+  /** Types each key at the caret, as a browser would, and the field shapes what it then holds. */
+  function type(keys: string, field: Field = { value: "", caret: 0 }): Field {
+    for (const key of keys) {
+      const value = field.value.slice(0, field.caret) + key + field.value.slice(field.caret);
+      field = shapeExpiry(value, field.caret + 1, "insertText");
+    }
+    return field;
+  }
+
+  /** Pastes over whatever the field held. */
+  const paste = (text: string): Field => shapeExpiry(text, text.length, "insertFromPaste");
+
+  /** Whether Pay takes the date as written. */
+  const accepted = (expiry: string) => checkPayment({ ...good, expiry }).expiry === undefined;
+
+  test("puts the slash after the month as the second digit is typed", () => {
+    expect(type("0")).toEqual({ value: "0", caret: 1 });
+    expect(type("08")).toEqual({ value: "08/", caret: 3 });
+    expect(type("0828")).toEqual({ value: "08/28", caret: 5 });
+  });
+
+  test("takes a slash typed after the month as the one already there, never a second", () => {
+    expect(type("08/")).toEqual({ value: "08/", caret: 3 });
+    expect(type("08/28")).toEqual({ value: "08/28", caret: 5 });
+    expect(type("08//28")).toEqual({ value: "08/28", caret: 5 });
+  });
+
+  test("leaves a month of one digit for its slash, as the customer writes it", () => {
+    expect(type("8")).toEqual({ value: "8", caret: 1 });
+    expect(type("8/")).toEqual({ value: "8/", caret: 2 });
+    expect(type("8/28")).toEqual({ value: "8/28", caret: 4 });
+  });
+
+  test("shapes a pasted date, with or without its slash", () => {
+    expect(paste("0828")).toEqual({ value: "08/28", caret: 5 });
+    expect(paste("08/28")).toEqual({ value: "08/28", caret: 5 });
+    expect(paste(" 08 / 28 ")).toEqual({ value: "08/28", caret: 5 });
+  });
+
+  test("ends every natural way of writing the date in one Pay takes", () => {
+    for (const field of [type("0828"), type("08/28"), type("8/28"), paste("0828"), paste("08/28")]) {
+      expect(field.value).not.toContain("//");
+      expect(accepted(field.value)).toBe(true);
+    }
+  });
+
+  test("keeps one slash when one is typed beside it in the middle, the caret after it", () => {
+    expect(type("/", { value: "08/28", caret: 3 })).toEqual({ value: "08/28", caret: 3 });
+    expect(type("/", { value: "08/28", caret: 2 })).toEqual({ value: "08/28", caret: 3 });
+  });
+
+  test("lets a deletion stand as it is, so the slash can be taken out", () => {
+    expect(shapeExpiry("08", 2, "deleteContentBackward")).toEqual({ value: "08", caret: 2 });
+  });
+
+  test("leaves anything that isn't digits and slashes alone, for Pay to say what is wrong", () => {
+    expect(shapeExpiry("Aug 28", 6, "insertText")).toEqual({ value: "Aug 28", caret: 6 });
+  });
 });

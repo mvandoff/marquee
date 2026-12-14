@@ -166,6 +166,36 @@ export function checkPayment(payment: Payment): PaymentErrors {
   return errors;
 }
 
+/**
+ * The expiration date field as the customer types or pastes into it: "MM/YY", with the slash put
+ * in after a two-digit month and never doubled, so "0828", "08/28" and "8/28" all come out as
+ * dates Pay takes. `caret` is where the caret is in `value`, and `inputType` what was just done
+ * (an InputEvent's). Only what was put in is shaped: a deletion stands, so the slash can be taken
+ * out, and so does anything but digits and slashes, for Pay to say what is wrong with it.
+ */
+export function shapeExpiry(
+  value: string,
+  caret: number,
+  inputType: string | undefined,
+): { value: string; caret: number } {
+  if (!inputType?.startsWith("insert") || !/^[\d\s/]*$/.test(value)) return { value, caret };
+
+  const compact = value.replace(/\s/g, "");
+  const digits = compact.replace(/\D/g, "");
+  const slash = compact.indexOf("/");
+  // A lone first digit waits: the month may be "8/", written with its own slash.
+  if (slash === -1 && digits.length < 2) return { value: digits, caret: digits.length };
+  // The month is what was written before the slash, when that is no more than two digits.
+  const month = slash !== -1 && slash <= 2 ? compact.slice(0, slash) : digits.slice(0, 2);
+  const shaped = `${month}/${digits.slice(month.length)}`;
+
+  // The caret stays after the same digits it was after, and after the slash once the month is whole.
+  const before = value.slice(0, caret);
+  const digitsBefore = before.replace(/\D/g, "").length;
+  const pastSlash = digitsBefore > month.length || (digitsBefore === month.length && (before.includes("/") || month.length === 2));
+  return { value: shaped, caret: digitsBefore + (pastSlash ? 1 : 0) };
+}
+
 /** The last four digits of a card number that `checkPayment` has passed: all of it a booking keeps. */
 export function cardEnding(card: string): string {
   return card.replace(/\D/g, "").slice(-4);

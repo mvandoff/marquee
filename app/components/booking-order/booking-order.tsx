@@ -94,7 +94,7 @@ export function BookingOrder(props: Choosing | Checkout | Confirmed) {
   const things = places ? "places" : "seats";
   // While choosing, the way on posts the seats to the showing, which holds them: see its action.
   const hold = showingPath(showing.id);
-  const { sending, once } = useSending(hold);
+  const { sending, send } = useSending(hold);
 
   return (
     <section className="booking-order" aria-label="Your order">
@@ -165,7 +165,7 @@ export function BookingOrder(props: Choosing | Checkout | Confirmed) {
           {form === "choosing" && (
             <>
               {seats.length > 0 ? (
-                <Form method="post" action={hold} className="booking-order__continue" onSubmit={once}>
+                <Form method="post" action={hold} className="booking-order__continue" onSubmit={send()}>
                   <input type="hidden" name="seats" value={seats.map((seat) => seat.id).join(",")} />
                   <Button
                     type="submit"

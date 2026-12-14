@@ -285,6 +285,23 @@ describe("createHold, given the hold the customer already has", () => {
     expect(await stored(elsewhere.bookingId)).toMatchObject({ booking: "Held", seats: { F7: "Held" }, live: true });
   });
 
+  test("takes no lock on a hold at another showing, so it never waits on one", async () => {
+    const elsewhere = await hold(["F7"], EVENING);
+    // Another transaction has that booking locked, as paying for it would.
+    const other = await pool.connect();
+    await other.query("BEGIN");
+    await other.query("SELECT id FROM bookings WHERE id = $1 FOR UPDATE", [elsewhere.bookingId]);
+
+    const asked = createHold(MATINEE, ["F8"], elsewhere.bookingId);
+    const first = await Promise.race([asked.then((result) => result.state), Bun.sleep(1000).then(() => "kept waiting")]);
+    await other.query("ROLLBACK");
+    other.release();
+    await asked;
+
+    expect(first).toBe("held");
+    expect(await stored(elsewhere.bookingId)).toMatchObject({ booking: "Held", seats: { F7: "Held" }, live: true });
+  });
+
   test("gives up nothing for a hold that has run out: its seats are anyone's", async () => {
     const old = await hold(["F7", "F8"]);
     await runOut(old.bookingId);
