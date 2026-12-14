@@ -4,13 +4,8 @@ import type { Route } from "./+types/home";
 import { list, longDate, seatPrices, weekdayName } from "~/booking/format";
 import { dayPath, filmPath } from "~/booking/paths";
 import { readPreferences } from "~/booking/preferences";
-import {
-  getListings,
-  resolveDate,
-  type FilmListing,
-  type Listings,
-  type ShowingSummary,
-} from "~/booking/showings";
+import { resolveDate, type FilmListing, type Listings, type ShowingSummary } from "~/booking/showings";
+import { getListings } from "~/booking/showings.server";
 import { DayPicker } from "~/components/day-picker/day-picker";
 import { FilmFacts } from "~/components/film-facts/film-facts";
 import { LitScreen } from "~/components/lit-screen/lit-screen";

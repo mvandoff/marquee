@@ -18,6 +18,13 @@ test("the tests are connected to a database whose name ends in _test", async () 
   expect(rows[0].name).toEndWith("_test");
 });
 
+test("evaluated again, as the dev server does each time a server file is saved, the module gives the same pool", async () => {
+  // A query string makes it a module not yet loaded, so it is evaluated afresh.
+  const again: typeof import("./pool") = await import(`./pool.ts?${"again"}`);
+  expect(again.pool).toBe(pool);
+  expect(pool.listenerCount("error")).toBe(1);
+});
+
 test("a transaction that returns is committed, and hands back what it returned", async () => {
   const result = await transaction(async (tx) => {
     await tx.query(showtime, ["broad-street-1218-2-1345"]);

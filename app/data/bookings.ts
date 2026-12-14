@@ -1,7 +1,6 @@
-// Bookings that have been paid for: what a ticket is drawn from. Invented for the fixture.
-//
-// The stub never writes, so a booking here does not take its seats out of the showing: the
-// seat picker for the same showing still offers them. The real service would not.
+// Bookings that have been paid for, invented for the fixture. The seed puts them in the database
+// as confirmed bookings that own their seats, so each has a ticket to open and its seats show as
+// sold in its showing.
 
 export type BookingRecord = {
   /** What the customer quotes and the door scans. Capitals, digits and one hyphen. */
@@ -45,5 +44,5 @@ export const bookings: BookingRecord[] = [
   },
 ];
 
-/** The booking the stub's checkout always ends in, whatever was entered. */
+/** The booking the query-string checkout always ends in, whatever was entered. */
 export const EXAMPLE_BOOKING = bookings[0];

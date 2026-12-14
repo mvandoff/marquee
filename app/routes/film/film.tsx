@@ -3,9 +3,10 @@ import { data, useLocation } from "react-router";
 
 import type { Route } from "./+types/film";
 import { list, longDate, monthDay, seatPrices, weekdayName } from "~/booking/format";
-import { getFilmMiss } from "~/booking/missing";
+import { getFilmMiss } from "~/booking/missing.server";
 import { readPreferences } from "~/booking/preferences";
-import { getFilmPage, type FilmDay, type FilmPage, type ShowingSummary } from "~/booking/showings";
+import type { FilmDay, FilmPage, ShowingSummary } from "~/booking/showings";
+import { getFilmPage } from "~/booking/showings.server";
 import { DayPicker } from "~/components/day-picker/day-picker";
 import { FilmFacts } from "~/components/film-facts/film-facts";
 import { LitScreen } from "~/components/lit-screen/lit-screen";

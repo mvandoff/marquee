@@ -8,10 +8,18 @@ import { databaseUrl } from "./config";
 pg.types.setTypeParser(pg.types.builtins.DATE, (value) => value);
 pg.types.setTypeParser(pg.types.builtins.TIME, (value) => value.slice(0, 5));
 
-export const pool = new pg.Pool({ connectionString: databaseUrl() });
+function newPool(): pg.Pool {
+  const pool = new pg.Pool({ connectionString: databaseUrl() });
+  // An idle connection the server drops is replaced on the next query. Unheard, its error would stop the process.
+  pool.on("error", (error) => console.error(`Lost a database connection: ${error.message}`));
+  return pool;
+}
 
-// An idle connection the server drops is replaced on the next query. Unheard, its error would stop the process.
-pool.on("error", (error) => console.error(`Lost a database connection: ${error.message}`));
+// One pool for the life of the process. The dev server evaluates this module afresh each time a
+// server file is saved, so the pool is kept where a fresh evaluation finds it: otherwise every
+// save would leave another pool, and its connections, behind.
+const kept = globalThis as { marqueePool?: pg.Pool };
+export const pool = (kept.marqueePool ??= newPool());
 
 /** One connection, for the length of a transaction. */
 export type Transaction = pg.PoolClient;

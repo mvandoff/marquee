@@ -6,10 +6,13 @@ Built with React Router (framework mode, server-side rendered) and TypeScript. D
 
 ## Running it
 
-Needs [Bun](https://bun.sh).
+Needs [Bun](https://bun.sh) and PostgreSQL: the showings, their seats and every booking are in the database, so it comes first. [Database](#database) below says which server it uses.
 
 ```bash
 bun install
+bun run db:create
+bun run db:migrate
+bun run db:seed
 bun run dev
 ```
 
@@ -37,7 +40,9 @@ bun run db:migrate
 bun run db:seed
 ```
 
-Each of the three is safe to run again. The schema is the SQL in `db/migrations`, and the seed takes a second or two.
+Each of the three is safe to run again. The schema is the SQL in `db/migrations`, and the seed takes a second or two. Seeding starts the week over: it empties the tables, bookings made since included.
+
+`bun run dev`, the `db:` scripts and the tests read `.env`. `bun run start` does not: give it the variable itself, as in `DATABASE_URL=postgres://… bun run start`.
 
 The tests need only `db:create`: they build their own schema in `marquee_test` and empty it as they go. They refuse to run against a database whose name doesn't end in `_test`.
 

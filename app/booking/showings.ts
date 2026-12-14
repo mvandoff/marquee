@@ -1,13 +1,14 @@
-// Showings: what is on at a cinema on a day, a film's week there, and one showing by its id.
+// Showings: what a showing, a day's listings and a film's week are, how a showing is said to be
+// selling, and what a showing's id can tell by itself.
 //
-// A stub over the fixtures in app/data. It imports nothing from React Router and every function
-// a loader calls is async, so the real booking service can replace it behind the same functions.
+// Types and plain functions, as much use in the browser as on the server. Nothing here imports
+// React Router. The showings themselves, and which of their seats are taken, are read from the
+// database in showings.server.ts.
 
-import { addDays, bookingDays, BOOKING_WINDOW_DAYS, isBookable, OPENING_DAY, TODAY } from "~/data/calendar";
+import { addDays, BOOKING_WINDOW_DAYS, isBookable, OPENING_DAY, TODAY } from "~/data/calendar";
 import { findCinema, type Cinema } from "~/data/cinemas";
-import { films, type Film } from "~/data/films";
+import type { Film } from "~/data/films";
 import { rooms, type RoomSize } from "~/data/rooms";
-import { prices } from "~/data/schedule";
 import { showtimesAt } from "~/data/showtimes";
 
 export type ShowingStatus = "open" | "few" | "sold-out";
@@ -24,7 +25,7 @@ export type Showing = {
   room: RoomSize;
   /** One seat, in cents. */
   price: number;
-  /** Ids of the seats already sold. */
+  /** Ids of the seats nobody else can have: sold, or held while someone pays. In the room's seat order. */
   taken: string[];
   seatCount: number;
   seatsLeft: number;
@@ -33,7 +34,7 @@ export type Showing = {
 
 /** A showing as a listing needs it: no seat ids, just which are gone. */
 export type ShowingSummary = Omit<Showing, "cinema" | "film" | "taken"> & {
-  /** One character a seat, in the room's seat order: "1" is sold. */
+  /** One character a seat, in the room's seat order: "1" is taken. */
   sold: string;
 };
 
@@ -90,104 +91,17 @@ export function statusFor(seatsLeft: number, seatCount: number): ShowingStatus {
   return seatsLeft <= FEW_LEFT ? "few" : "open";
 }
 
-/** Every showing at a cinema on a day, with how it is selling. */
-function showingsAt(cinema: Cinema, date: string): Showing[] {
-  return showtimesAt(cinema, date).map((showtime) => {
-    const seatCount = rooms[showtime.room].seats.length;
-    const seatsLeft = seatCount - showtime.taken.length;
-    return { ...showtime, seatCount, seatsLeft, status: statusFor(seatsLeft, seatCount) };
-  });
-}
-
-function summarise({ cinema, film, taken, ...showing }: Showing): ShowingSummary {
-  const gone = new Set(taken);
-  return {
-    ...showing,
-    sold: rooms[showing.room].seats.map((seat) => (gone.has(seat.id) ? "1" : "0")).join(""),
-  };
-}
-
-/** One film's showings out of a day's, earliest first. */
-function showingsOf(film: Film, day: Showing[]): ShowingSummary[] {
-  return day
-    .filter((showing) => showing.film.slug === film.slug)
-    .sort((a, b) => a.time.localeCompare(b.time))
-    .map(summarise);
+/** A showing with these seats taken too: what is left, and how it is selling, counted again. */
+export function withTaken(showing: Showing, seats: string[]): Showing {
+  const gone = new Set([...showing.taken, ...seats]);
+  const taken = rooms[showing.room].seats.filter((seat) => gone.has(seat.id)).map((seat) => seat.id);
+  const seatsLeft = showing.seatCount - taken.length;
+  return { ...showing, taken, seatsLeft, status: statusFor(seatsLeft, showing.seatCount) };
 }
 
 /** The day to show when the address names none, or one outside the booking window. */
 export function resolveDate(date: string | null | undefined): string {
   return date && isBookable(date) ? date : TODAY;
-}
-
-/** The first bookable day after `date` on which a film has a showing with seats left. */
-function nextDayWithSeats(cinema: Cinema, film: Film, date: string): string | null {
-  return (
-    bookingDays().find(
-      (day) =>
-        day > date &&
-        showingsAt(cinema, day).some(
-          (showing) => showing.film === film && showing.status !== "sold-out",
-        ),
-    ) ?? null
-  );
-}
-
-/** What's on at a cinema on a day, in the order the films are billed. */
-export async function getListings(cinema: Cinema, date: string): Promise<Listings> {
-  const showings = showingsAt(cinema, date);
-  const days = bookingDays().map((day) => ({
-    date: day,
-    isToday: day === TODAY,
-    openings: films.filter((film) => film.releaseDate === day).length,
-  }));
-
-  return {
-    cinema,
-    date,
-    days,
-    films: films
-      .map((film) => ({ film, showings: showingsOf(film, showings) }))
-      .filter((listing) => listing.showings.length > 0)
-      .map((listing) => ({
-        ...listing,
-        nextDayWithSeats: listing.showings.some((showing) => showing.status === "sold-out")
-          ? nextDayWithSeats(cinema, listing.film, date)
-          : null,
-      })),
-    opening: films
-      .filter((film) => film.releaseDate > date && isBookable(film.releaseDate))
-      .map((film) => {
-        const onTheDay = showingsAt(cinema, film.releaseDate).filter(
-          (showing) => showing.film === film,
-        );
-        return {
-          film,
-          date: film.releaseDate,
-          showings: onTheDay.length,
-          soldOut: onTheDay.filter((showing) => showing.status === "sold-out").length,
-        };
-      }),
-    prices,
-  };
-}
-
-/** One film and its showings at a cinema across the bookable week, or null when there is no such film. */
-export async function getFilmPage(cinema: Cinema, slug: string): Promise<FilmPage | null> {
-  const film = films.find((candidate) => candidate.slug === slug);
-  if (!film) return null;
-  return {
-    cinema,
-    film,
-    days: bookingDays().map((date) => ({
-      date,
-      isToday: date === TODAY,
-      showings: showingsOf(film, showingsAt(cinema, date)),
-    })),
-    opens: film.releaseDate > TODAY ? film.releaseDate : null,
-    prices,
-    nextOnSale: { date: addDays(TODAY, BOOKING_WINDOW_DAYS), from: addDays(TODAY, 1) },
-  };
 }
 
 /**
@@ -206,13 +120,6 @@ export function readShowingId(
   // A date that doesn't exist, like February 30, isn't one.
   if (addDays(date, 0) !== date) return null;
   return { cinema, date, screen: Number(match[4]), time: `${match[5]}:${match[6]}` };
-}
-
-/** One showing, found by its id, or null when there is no such showing. */
-export async function getShowing(id: string): Promise<Showing | null> {
-  const read = readShowingId(id);
-  if (!read || !isBookable(read.date)) return null;
-  return showingsAt(read.cinema, read.date).find((showing) => showing.id === id) ?? null;
 }
 
 /**
@@ -240,7 +147,7 @@ export async function getMissingShowing(id: string): Promise<MissingShowing> {
   const where = { cinema: cinema.name, date, time, screen };
   if (date < TODAY) {
     // The programme is the same every week of its kind, so a day gone can still say what played.
-    const played = showingsAt(cinema, date).find((showing) => showing.id === id);
+    const played = showtimesAt(cinema, date).find((showtime) => showtime.id === id);
     if (!played) return { state: "unknown" };
     return { state: "over", film: { slug: played.film.slug, title: played.film.title }, ...where };
   }
@@ -259,30 +166,3 @@ export type OtherShowings = {
   /** The two nearest in time of day to the sold-out showing (one when there is only one), earliest first. */
   nearest: ShowingSummary[];
 };
-
-function minutes(time: string): number {
-  const [h, m] = time.split(":").map(Number);
-  return h * 60 + m;
-}
-
-/** Where else to see a film when one showing of it is sold out, or null when nowhere this week. */
-export async function getOtherShowings(showing: Showing): Promise<OtherShowings | null> {
-  const withSeats = (date: string) =>
-    showingsOf(showing.film, showingsAt(showing.cinema, date)).filter(
-      (other) => other.status !== "sold-out" && other.id !== showing.id,
-    );
-  let date = showing.date;
-  let showings = withSeats(date);
-  if (showings.length === 0) {
-    const next = nextDayWithSeats(showing.cinema, showing.film, showing.date);
-    if (!next) return null;
-    date = next;
-    showings = withSeats(next);
-  }
-  const distance = (other: ShowingSummary) => Math.abs(minutes(other.time) - minutes(showing.time));
-  const nearest = [...showings]
-    .sort((a, b) => distance(a) - distance(b) || a.time.localeCompare(b.time))
-    .slice(0, 2)
-    .sort((a, b) => a.time.localeCompare(b.time));
-  return { date, showings, nearest };
-}

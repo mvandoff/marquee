@@ -1,6 +1,6 @@
 // Every showing the programme gives a cinema on a day, and the seats of each the fixture has
-// already sold. The pages read it through app/booking/showings.ts, and db/seed.ts fills the
-// database from it.
+// already sold. db/seed.ts fills the database from it, and the pages read the database. Only a
+// showing on a day already gone is still looked up here, to say what played.
 
 import { cinemas, type Cinema } from "./cinemas";
 import { films, type Film } from "./films";

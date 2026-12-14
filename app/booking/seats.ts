@@ -1,10 +1,11 @@
-// Choosing seats: one showing's room as the seat picker opens on it, and where to sit instead
-// when a seat the customer chose has just gone to someone else.
+// Choosing seats: which seats a booking may ask for, how to say where they are, and where to sit
+// instead when a seat the customer chose has just gone to someone else.
 //
-// A stub over the fixtures. It imports nothing from React Router.
+// Plain functions over a room's plan, as much use in the browser as on the server. Nothing here
+// imports React Router. The seat picker itself is read in seats.server.ts.
 
-import { rooms, type Room, type RoomSeat } from "~/data/rooms";
-import { getOtherShowings, getShowing, statusFor, type OtherShowings, type Showing } from "./showings";
+import type { Room, RoomSeat } from "~/data/rooms";
+import type { OtherShowings, Showing } from "./showings";
 
 /** The most seats one booking can hold. */
 export const MAX_SEATS = 8;
@@ -31,6 +32,28 @@ export function parseSeats(room: Room, value: string | null): string[] {
   if (!value) return [];
   const known = new Set(room.seats.map((seat) => seat.id));
   return [...new Set(value.toUpperCase().split(","))].filter((id) => known.has(id));
+}
+
+/** What a booking's seat ids come to, checked against the room before anything is held. */
+export type SeatChoice =
+  | { ok: true; /** In the order they sit in the room. */ seats: string[] }
+  /** No seat was asked for, or some of what was asked for is no seat of this room: `unknown` names those. */
+  | { ok: false; why: "invalid"; unknown: string[] }
+  /** More than one booking can hold. */
+  | { ok: false; why: "too-many" };
+
+/**
+ * The seats a booking asks for, as a hold can take them: each one a seat of the room, none twice,
+ * no more than `MAX_SEATS`. All or nothing: one id that is no seat refuses the choice rather than
+ * shrinking it, so a booking never comes out smaller than what was asked for.
+ */
+export function chooseSeats(room: Room, ids: string[]): SeatChoice {
+  const asked = [...new Set(ids.map((id) => id.trim().toUpperCase()))];
+  const known = new Set(room.seats.map((seat) => seat.id));
+  const unknown = asked.filter((id) => !known.has(id));
+  if (asked.length === 0 || unknown.length > 0) return { ok: false, why: "invalid", unknown };
+  if (asked.length > MAX_SEATS) return { ok: false, why: "too-many" };
+  return { ok: true, seats: seatsIn(room, asked).map((seat) => seat.id) };
 }
 
 /** What is still free in a room, by kind: seats, wheelchair spaces and companion seats. */
@@ -68,36 +91,6 @@ export function depthWords(room: Room, rowIndex: number): string {
 /** Seat ids as the seats they are, in the order they sit in the room. */
 export function seatsIn(room: Room, ids: string[]): RoomSeat[] {
   return room.seats.filter((seat) => ids.includes(seat.id));
-}
-
-/**
- * A showing as the seat picker opens on it. `seats` is what the customer had chosen and
- * `justTaken` is what went to someone else in the meantime: in the stub both come from the
- * address, where the real service would know them from the hold it refused.
- */
-export async function getSeatPicker(
-  id: string,
-  chosen: { seats: string | null; justTaken: string | null },
-): Promise<SeatPicker | null> {
-  const showing = await getShowing(id);
-  if (!showing) return null;
-
-  const room = rooms[showing.room];
-  const justTaken = showing.status === "sold-out" ? [] : parseSeats(room, chosen.justTaken);
-  const taken = [...new Set([...showing.taken, ...justTaken])];
-  const picked = parseSeats(room, chosen.seats)
-    .filter((seat) => !taken.includes(seat))
-    .slice(0, MAX_SEATS);
-  const seatsLeft = showing.seatCount - taken.length;
-  const status = statusFor(seatsLeft, showing.seatCount);
-
-  return {
-    showing: { ...showing, taken, seatsLeft, status },
-    picked,
-    justTaken,
-    replacement: suggestReplacement(room, taken, picked, justTaken),
-    elsewhere: status === "sold-out" ? await getOtherShowings(showing) : null,
-  };
 }
 
 /**

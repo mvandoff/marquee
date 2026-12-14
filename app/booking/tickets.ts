@@ -1,13 +1,12 @@
-// Tickets: a confirmed booking, found by the code the customer was given, and the way from the
-// door to its seats.
+// Tickets: what a confirmed booking's ticket holds, the code the customer is given for it, and
+// the way from the door to its seats.
 //
-// A stub over the bookings fixture. It imports nothing from React Router.
+// Plain functions and types. Nothing here imports React Router. A ticket is read from the
+// database in tickets.server.ts.
 
-import { bookings } from "~/data/bookings";
-import { rooms, type Room, type RoomSeat } from "~/data/rooms";
+import type { Room, RoomSeat } from "~/data/rooms";
 import { list } from "./format";
-import { seatsIn } from "./seats";
-import { getShowing, type Showing } from "./showings";
+import type { Showing } from "./showings";
 
 /** How to get from the door to the seats, as the room's plan supports it. */
 export type WayIn = {
@@ -43,26 +42,18 @@ export function tidyCode(value: string): string {
   return plain.length === 8 ? `${plain.slice(0, 4)}-${plain.slice(4)}` : plain;
 }
 
-/** The ticket for a booking code, or null when no booking has it. */
-export async function getTicket(code: string): Promise<Ticket | null> {
-  const booking = bookings.find((candidate) => candidate.code === tidyCode(code));
-  if (!booking) return null;
-  const showing = await getShowing(booking.showing);
-  if (!showing) return null;
+/** What a code is spelled in: capitals and digits, without the four that read as each other (0 and O, 1 and I). */
+const CODE_CHARACTERS = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 
-  const room = rooms[showing.room];
-  const seats = seatsIn(room, booking.seats);
-  return {
-    code: booking.code,
-    showing,
-    seats,
-    way: wayIn(room, seats),
-    name: booking.name,
-    email: booking.email,
-    paid: booking.paid,
-    cardEnding: booking.cardEnding,
-    bookedAt: booking.bookedAt,
-  };
+/**
+ * A new booking code, "MQ7F-3K92": MQ and six characters drawn at random, over a billion codes
+ * in all. Nothing here knows which are in use: the booking that takes one finds out, and draws
+ * again if it is taken.
+ */
+export function newTicketCode(): string {
+  // 32 characters, so each byte's low five bits choose one evenly.
+  const drawn = [...crypto.getRandomValues(new Uint8Array(6))].map((byte) => CODE_CHARACTERS[byte & 31]).join("");
+  return `MQ${drawn.slice(0, 2)}-${drawn.slice(2)}`;
 }
 
 const ordinals = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"];

@@ -2,19 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { data, Form, redirect, useNavigation, type ShouldRevalidateFunctionArgs } from "react-router";
 
 import type { Route } from "./+types/checkout";
-import {
-  getCheckout,
-  HOLD_ENDING_SECONDS,
-  HOLD_SECONDS,
-  placeBooking,
-  sentBack,
-  TYPED_WHEN_EXPIRED,
-  type Payment,
-  type PaymentErrors,
-} from "~/booking/checkout";
+import { HOLD_ENDING_SECONDS, HOLD_SECONDS, type Payment, type PaymentErrors } from "~/booking/checkout";
 import { clockTime, list, money } from "~/booking/format";
 import { getShowingMiss } from "~/booking/missing";
 import { checkoutPath, showingPath, ticketPath } from "~/booking/paths";
+// The checkout the address describes, until this page opens on a booking's hold instead.
+import { getCheckout, placeBooking, sentBack, TYPED_WHEN_EXPIRED } from "~/booking/query-checkout.server";
 import { acrossWords, depthWords } from "~/booking/seats";
 import { BookingOrder, Countdown } from "~/components/booking-order/booking-order";
 import { useHold } from "~/components/booking-order/use-hold";

@@ -1,0 +1,87 @@
+import { describe, expect, test } from "bun:test";
+import { cardEnding, checkPayment, isBookingId, type Payment } from "./checkout";
+
+const good: Payment = {
+  name: "Alex Morgan",
+  email: "alex.morgan@example.com",
+  card: "4242 4242 4242 4242",
+  expiry: "08/28",
+  securityCode: "123",
+};
+
+describe("checkPayment", () => {
+  test("finds nothing wrong with a payment filled in properly", () => {
+    expect(checkPayment(good)).toEqual({});
+  });
+
+  test("allows for how people type: spaces around, hyphens in the card, a one-digit month", () => {
+    expect(
+      checkPayment({
+        name: "  Alex Morgan ",
+        email: " alex.morgan@example.com ",
+        card: "4242-4242-4242-4242",
+        expiry: " 8 / 28 ",
+        securityCode: " 1234 ",
+      }),
+    ).toEqual({});
+  });
+
+  test("names every field left empty", () => {
+    const errors = checkPayment({ name: " ", email: "", card: "", expiry: "", securityCode: "" });
+    expect(Object.keys(errors).sort()).toEqual(["card", "email", "expiry", "name", "securityCode"]);
+    expect(errors.name).toBe("Enter the name the booking is under.");
+    expect(errors.email).toBe("Enter an email address. We send the tickets to it.");
+  });
+
+  test("says what this email address lacks", () => {
+    const mistake = (email: string) => checkPayment({ ...good, email }).email;
+    expect(mistake("alex morgan@example.com")).toBe("An email address has no spaces in it.");
+    expect(mistake("alex.morgan")).toBe("This has no @. An email address looks like name@example.com.");
+    expect(mistake("alex@morgan@example.com")).toBe("This has two @s. An email address has one.");
+    expect(mistake("@example.com")).toBe("Add the part before the @, like name@example.com.");
+    expect(mistake("alex.morgan@")).toBe("Add the part after the @, like example.com.");
+    expect(mistake("alex.morgan@example")).toBe("The part after the @ needs a dot, like example.com.");
+    expect(mistake("alex.morgan@example.")).toBe("The part after the @ needs a dot, like example.com.");
+  });
+
+  test("wants a card number of 13 to 19 digits, and says how many this one has", () => {
+    const mistake = (card: string) => checkPayment({ ...good, card }).card;
+    expect(mistake("4242 4242 424")).toBe("A card number has 13 to 19 digits. This one has 11.");
+    expect(mistake("4242 4242 4242 4242 4242")).toBe("A card number has 13 to 19 digits. This one has 20.");
+    expect(mistake("4242 4242 4242 424x")).toBe("A card number is digits only.");
+    expect(mistake("4242424242424")).toBeUndefined();
+    expect(mistake("4242424242424242424")).toBeUndefined();
+  });
+
+  test("wants an expiration date written as a month and a year, not yet past", () => {
+    const mistake = (expiry: string) => checkPayment({ ...good, expiry }).expiry;
+    expect(mistake("13/28")).toBe("Write the expiration date as month and year, like 08/28.");
+    expect(mistake("00/28")).toBe("Write the expiration date as month and year, like 08/28.");
+    expect(mistake("August 2028")).toBe("Write the expiration date as month and year, like 08/28.");
+    expect(mistake("11/26")).toBe("This card has expired. Use another one.");
+    // The card is good to the end of the month on it: the fixture's today is 13 December 2026.
+    expect(mistake("12/26")).toBeUndefined();
+  });
+
+  test("wants a security code of 3 or 4 digits", () => {
+    const mistake = (securityCode: string) => checkPayment({ ...good, securityCode }).securityCode;
+    expect(mistake("12")).toBe("A security code has 3 or 4 digits. This one has 2.");
+    expect(mistake("12345")).toBe("A security code has 3 or 4 digits. This one has 5.");
+    expect(mistake("1234")).toBeUndefined();
+  });
+});
+
+test("cardEnding is the last four digits of the card, however it was typed", () => {
+  expect(cardEnding("4242 4242 4242 4242")).toBe("4242");
+  expect(cardEnding("4000-0000-0000-0005")).toBe("0005");
+  expect(cardEnding(" 4242424242421234 ")).toBe("1234");
+});
+
+test("isBookingId tells a booking's id from anything else an address could hold", () => {
+  expect(isBookingId("3f2b8c1e-9a4d-4e7f-8b6a-1c2d3e4f5a6b")).toBe(true);
+  expect(isBookingId("3F2B8C1E-9A4D-4E7F-8B6A-1C2D3E4F5A6B")).toBe(true);
+  expect(isBookingId("")).toBe(false);
+  expect(isBookingId("MQ7F-3K92")).toBe(false);
+  expect(isBookingId("3f2b8c1e9a4d4e7f8b6a1c2d3e4f5a6b")).toBe(false);
+  expect(isBookingId("3f2b8c1e-9a4d-4e7f-8b6a-1c2d3e4f5a6b' OR 1=1")).toBe(false);
+});

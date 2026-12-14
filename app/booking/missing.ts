@@ -3,12 +3,11 @@
 // offers what is showing, a showing that is over names the film, a ticket's code no booking has
 // says where the right code is, anything else is plainly nothing.
 //
-// Plain functions over the fixtures: nothing here imports React Router.
+// Types and plain functions, as much use in the browser as on the server: nothing here imports
+// React Router. A film's miss asks the database what is showing, in missing.server.ts.
 
-import { TODAY } from "~/data/calendar";
-import type { Cinema } from "~/data/cinemas";
 import { films } from "~/data/films";
-import { getListings, getMissingShowing, type MissingShowing } from "./showings";
+import { getMissingShowing, type MissingShowing } from "./showings";
 import { tidyCode } from "./tickets";
 
 export type Missing =
@@ -35,7 +34,7 @@ function compact(text: string): string {
 }
 
 /** The one film a mistyped or shortened film address most plainly meant, or null. */
-function guessFilm(slug: string): { slug: string; title: string } | null {
+export function guessFilm(slug: string): { slug: string; title: string } | null {
   const typed = compact(slug);
   if (typed.length < 3) return null;
   const words = slug.toLowerCase().split(/[^a-z0-9]+/).filter((word) => word.length >= 4);
@@ -45,17 +44,6 @@ function guessFilm(slug: string): { slug: string; title: string } | null {
       words.some((word) => candidate.slug.split("-").includes(word)),
   );
   return film ? { slug: film.slug, title: film.title } : null;
-}
-
-/** A film address that names no film: what is showing instead, and the film it may have meant. */
-export async function getFilmMiss(cinema: Cinema, slug: string): Promise<Missing> {
-  const listings = await getListings(cinema, TODAY);
-  return {
-    kind: "film",
-    today: listings.films.length,
-    opening: listings.opening.map(({ film, date }) => ({ title: film.title, date })),
-    guess: guessFilm(slug),
-  };
 }
 
 /** A showing address no page can open: what its id can still tell. */

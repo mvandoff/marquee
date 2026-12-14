@@ -1,14 +1,12 @@
-// Checkout: the order for a showing and its seats, the hold on those seats while the customer
-// pays, and placing the booking.
+// Checkout: the hold on a booking's seats while the customer pays, what the payment form
+// collects, and what the booking service answers at each step.
 //
-// A stub over the fixtures: nothing is held, charged or written. It imports nothing from React
-// Router, and its functions are the ones the real booking service would stand behind.
+// Types and plain functions, as much use in the browser as on the server. Nothing here imports
+// React Router. The service itself, which holds, confirms and releases, is checkout.server.ts.
 
-import { EXAMPLE_BOOKING } from "~/data/bookings";
 import { TODAY } from "~/data/calendar";
-import { rooms, type RoomSeat } from "~/data/rooms";
-import { MAX_SEATS, parseSeats, seatsIn } from "./seats";
-import { getShowing, type Showing } from "./showings";
+import type { RoomSeat } from "~/data/rooms";
+import type { Showing } from "./showings";
 
 /** How long seats are held once the customer continues to checkout. */
 export const HOLD_SECONDS = 10 * 60;
@@ -24,53 +22,41 @@ export type Order = {
   total: number;
 };
 
-export type Checkout =
+/** What asking for a hold on seats comes to. Only "held" holds anything. */
+export type HoldResult =
   /** The seats are the customer's until the hold runs out. */
-  | { state: "held"; order: Order; secondsLeft: number }
-  /** The hold ran out before they paid: the seats are back on sale. */
-  | { state: "expired"; order: Order }
-  /** Someone else booked some of the seats first. Send the customer back to the picker to see which. */
+  | {
+      state: "held";
+      bookingId: string;
+      order: Order;
+      /** When the hold ends: an instant, ISO 8601 in UTC. */
+      heldUntil: string;
+      /** By the database's clock, as everything about a hold's time is. */
+      secondsLeft: number;
+    }
+  /**
+   * Someone else has some of the seats, so none were held: `taken` names the ones they have,
+   * `kept` the rest of what was asked for, which are still free.
+   */
   | { state: "refused"; showing: Showing; kept: string[]; taken: string[] }
-  /** The address names no seat in this room. Send the customer to the picker. */
-  | { state: "empty"; showing: Showing };
+  /** No seat was asked for, or some of what was asked for is no seat of the room: `unknown` names those. */
+  | { state: "invalid"; showing: Showing; unknown: string[] }
+  /** More seats than one booking can hold. */
+  | { state: "too-many"; showing: Showing; most: number }
+  /** No showing has that id, or it is not on a day that can be booked. */
+  | { state: "not-found" };
 
-/**
- * Checkout as it opens for a showing and the seats in the address. In the stub the hold's state
- * comes from the address too: `hold` is "expired", or the seconds left, or absent for a hold
- * that has just begun. The real service would read it from the hold itself.
- */
-export async function getCheckout(
-  id: string,
-  chosen: { seats: string | null; hold: string | null },
-): Promise<Checkout | null> {
-  const showing = await getShowing(id);
-  if (!showing) return null;
-
-  const room = rooms[showing.room];
-  const wanted = parseSeats(room, chosen.seats).slice(0, MAX_SEATS);
-  if (wanted.length === 0) return { state: "empty", showing };
-
-  const taken = wanted.filter((seat) => showing.taken.includes(seat));
-  if (taken.length > 0) {
-    return {
-      state: "refused",
-      showing,
-      kept: wanted.filter((seat) => !taken.includes(seat)),
-      taken,
-    };
-  }
-
-  const seats = seatsIn(room, wanted);
-  const order = { showing, seats, total: seats.length * showing.price };
-  if (chosen.hold === "expired") return { state: "expired", order };
-
-  const seconds = Number(chosen.hold);
-  const secondsLeft =
-    chosen.hold && Number.isFinite(seconds)
-      ? Math.min(HOLD_SECONDS, Math.max(1, Math.round(seconds)))
-      : HOLD_SECONDS;
-  return { state: "held", order, secondsLeft };
-}
+/** A booking as it stands, read by its id. */
+export type Checkout = { bookingId: string; order: Order } & (
+  /** The seats are the customer's until the hold runs out. `heldUntil` is an instant, ISO 8601 in UTC. */
+  | { state: "held"; heldUntil: string; secondsLeft: number }
+  /** The hold ran out before they paid: the seats are back on sale. */
+  | { state: "expired" }
+  /** The customer gave the seats up. */
+  | { state: "released" }
+  /** Paid for: `code` opens its ticket. */
+  | { state: "confirmed"; code: string }
+);
 
 /** What the checkout form collects. Every value as typed. */
 export type Payment = {
@@ -83,6 +69,46 @@ export type Payment = {
 };
 
 export type PaymentErrors = Partial<Record<keyof Payment, string>>;
+
+/** What paying for a held booking comes to. Only "confirmed" changes anything. */
+export type Confirmation =
+  | {
+      state: "confirmed";
+      bookingId: string;
+      /** What the customer quotes at the door, and the address of the ticket. */
+      code: string;
+      showingId: string;
+      /** In the order they sit in the room. */
+      seats: string[];
+      /** In cents. */
+      paid: number;
+      /** When it was confirmed: an instant, ISO 8601 in UTC. */
+      bookedAt: string;
+    }
+  /** The form has mistakes. The hold stands as it was. */
+  | { state: "invalid"; errors: PaymentErrors }
+  /** The hold ran out first: nothing was sold. */
+  | { state: "expired" }
+  /** The customer had given the seats up. */
+  | { state: "released" }
+  /** It was paid for before: `code` is the ticket it already has. */
+  | { state: "already-confirmed"; code: string }
+  | { state: "not-found" };
+
+/** What giving up a hold comes to. A booking that was found says which showing and seats it was for. */
+export type Release =
+  /** The seats are back on sale. */
+  | { state: "released"; showingId: string; seats: string[] }
+  /** There was no hold left to give up: it had run out, or been released before. */
+  | { state: "ended"; was: "expired" | "released"; showingId: string; seats: string[] }
+  /** Paid for, so not a hold any more: it stays as it is. */
+  | { state: "confirmed"; code: string; showingId: string; seats: string[] }
+  | { state: "not-found" };
+
+/** Whether a value can be a booking's id at all: a UUID, as the database makes them. */
+export function isBookingId(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+}
 
 /**
  * What this email address lacks, said about this one rather than email addresses in general, or
@@ -131,52 +157,7 @@ export function checkPayment(payment: Payment): PaymentErrors {
   return errors;
 }
 
-/** Nothing typed yet. */
-export const EMPTY_PAYMENT: Payment = { name: "", email: "", card: "", expiry: "", securityCode: "" };
-
-/** A form sent back with the mistakes people make: an email cut short, a digit-short card, no code. */
-const MISTAKEN_PAYMENT: Payment = {
-  name: "Alex Morgan",
-  email: "alex.morgan@example",
-  card: "4242 4242 424",
-  expiry: "08/28",
-  securityCode: "",
-};
-
-export type SentBack = { values: Payment; errors: PaymentErrors };
-
-/**
- * What the customer had typed when the hold ran out, for the address `hold=expired`: the stub's
- * stand-in for a form filled in while the clock ran down, which the page keeps for them.
- */
-export const TYPED_WHEN_EXPIRED: Payment = {
-  name: "Alex Morgan",
-  email: "alex.morgan@example.com",
-  card: "4242 4242 4242 4242",
-  expiry: "08/28",
-  securityCode: "",
-};
-
-/**
- * The checkout as the payment action sends it back, for an address to show without filling the
- * form in: `check` is "empty" for a form sent with nothing in it, or anything else for one sent
- * with mistakes. Null when the address doesn't ask for it. A fixture, like `hold`.
- */
-export function sentBack(check: string | null): SentBack | null {
-  if (!check) return null;
-  const values = check === "empty" ? EMPTY_PAYMENT : MISTAKEN_PAYMENT;
-  return { values, errors: checkPayment(values) };
-}
-
-/**
- * Takes payment and confirms the booking. The stub charges nothing and always answers with the
- * fixture's example booking; the real service is where a seat is finally sold, once.
- */
-export async function placeBooking(
-  _order: Order,
-  payment: Payment,
-): Promise<{ code: string } | { errors: PaymentErrors }> {
-  const errors = checkPayment(payment);
-  if (Object.keys(errors).length > 0) return { errors };
-  return { code: EXAMPLE_BOOKING.code };
+/** The last four digits of a card number that `checkPayment` has passed: all of it a booking keeps. */
+export function cardEnding(card: string): string {
+  return card.replace(/\D/g, "").slice(-4);
 }
