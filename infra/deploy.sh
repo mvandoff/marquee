@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Deploy origin/main to the Marquee box, from the Mac: through SSM, the box fetches and
-# resets to origin/main, installs, builds, migrates and restarts the app (box/update.sh).
+# resets to origin/main, installs, migrates, builds and restarts the app (box/update.sh).
 # Prints the box's output and the commit now live; exits non-zero if any step fails.
 set -euo pipefail
 
