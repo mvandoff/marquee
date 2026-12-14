@@ -664,6 +664,14 @@ describe("getCheckout", () => {
     expect(checkout?.order.seats.map((seat) => seat.id)).toEqual(["F7", "F8"]);
   });
 
+  test("once paid for, totals what was paid, whatever a seat costs now", async () => {
+    const held = await hold(["F7", "F8"]);
+    await confirmBooking(held.bookingId, PAYMENT);
+    await pool.query("UPDATE showtimes SET price_cents = 2000 WHERE id = $1", [MATINEE]);
+
+    expect(await getCheckout(held.bookingId)).toMatchObject({ state: "confirmed", order: { total: 2500 } });
+  });
+
   test("is null for an id no booking has, and for anything that isn't an id", async () => {
     expect(await getCheckout(NO_SUCH_BOOKING)).toBeNull();
     expect(await getCheckout("nope")).toBeNull();

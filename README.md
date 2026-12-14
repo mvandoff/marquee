@@ -46,6 +46,100 @@ Each of the three is safe to run again. The schema is the SQL in `db/migrations`
 
 The tests need only `db:create`: they build their own schema in `marquee_test` and empty it as they go. They refuse to run against a database whose name doesn't end in `_test`.
 
+## The API
+
+The booking service is also a JSON API under `/v1`, for a program rather than a person: a kiosk, a box office till, a partner's app. It is the same service the pages use, so between them the site and the API can't sell a seat twice either.
+
+| Endpoint | What it does |
+| --- | --- |
+| `GET /v1/showtimes/:id` | A showing: its cinema, film, date, time, screen, room and seat price |
+| `GET /v1/showtimes/:id/seats` | The showing's room in brief, and which seats are free and which are taken right now |
+| `POST /v1/bookings` | Holds seats for ten minutes, all of them or none |
+| `GET /v1/bookings/:id` | A booking as it stands |
+| `POST /v1/bookings/:id/confirm` | Pays for a hold, and the seats are sold |
+| `POST /v1/bookings/:id/cancel` | Gives a hold up, and its seats are back on sale at once |
+
+A showing's id is the one in its page's address, like `broad-street-1218-2-1345`. A booking's id is all it takes to read, pay for or cancel the booking, as on the site. A booking's `status` is the database's word for it: `Held`, `Confirmed`, `Cancelled` or `Expired`. A hold is `Expired` the moment its time runs out.
+
+Hold two seats:
+
+```bash
+curl -X POST http://localhost:5173/v1/bookings \
+  -H 'Content-Type: application/json' \
+  -d '{"showtimeId": "broad-street-1218-2-1345", "seats": ["F7", "F8"]}'
+```
+
+```json
+201 Created
+Location: /v1/bookings/0b9d6c52-4f1e-4c8a-9d3e-2a7b1c5e8f40
+
+{
+  "bookingId": "0b9d6c52-4f1e-4c8a-9d3e-2a7b1c5e8f40",
+  "showtimeId": "broad-street-1218-2-1345",
+  "status": "Held",
+  "seats": ["F7", "F8"],
+  "totalCents": 2500,
+  "heldUntil": "2026-12-13T19:10:00.000Z",
+  "secondsLeft": 600
+}
+```
+
+Pay for them before the hold runs out:
+
+```bash
+curl -X POST http://localhost:5173/v1/bookings/0b9d6c52-4f1e-4c8a-9d3e-2a7b1c5e8f40/confirm \
+  -H 'Content-Type: application/json' \
+  -d '{"name": "Alex Morgan", "email": "alex@example.com", "card": "4242 4242 4242 4242", "expiry": "08/28", "securityCode": "123"}'
+```
+
+```json
+200 OK
+
+{
+  "bookingId": "0b9d6c52-4f1e-4c8a-9d3e-2a7b1c5e8f40",
+  "code": "MQ7F-3K92",
+  "status": "Confirmed",
+  "showtimeId": "broad-street-1218-2-1345",
+  "seats": ["F7", "F8"],
+  "paidCents": 2500,
+  "bookedAt": "2026-12-13T19:02:41.512Z"
+}
+```
+
+Or give them up:
+
+```bash
+curl -X POST http://localhost:5173/v1/bookings/0b9d6c52-4f1e-4c8a-9d3e-2a7b1c5e8f40/cancel
+```
+
+```json
+200 OK
+
+{
+  "bookingId": "0b9d6c52-4f1e-4c8a-9d3e-2a7b1c5e8f40",
+  "showtimeId": "broad-street-1218-2-1345",
+  "status": "Cancelled",
+  "seats": ["F7", "F8"]
+}
+```
+
+Every error has the same shape: `error`, a code to match on, `message`, a sentence to show, and anything that says more. Asking for a seat someone else has:
+
+```json
+409 Conflict
+
+{ "error": "seats-taken", "message": "F8 is taken. Nothing was held.", "taken": ["F8"], "kept": ["F7"] }
+```
+
+| Status | When |
+| --- | --- |
+| `200 OK` | A read, a payment or a cancellation went through. Cancelling a hold already cancelled says so again. |
+| `201 Created` | The seats are held. `Location` is the booking. |
+| `400 Bad Request` | The body isn't JSON or isn't the shape asked for (`bad-request`); no seats, seats the room doesn't have, or more than 8 (`invalid-seats`, `too-many-seats`); the payment details have mistakes (`invalid-payment`, with `errors` by field). |
+| `404 Not Found` | No showing that can be booked or no booking has that id, or the API has nothing at the address (`not-found`). |
+| `405 Method Not Allowed` | The address doesn't take that method (`method-not-allowed`). `Allow` says which it does. |
+| `409 Conflict` | A seat is taken (`seats-taken`); the hold ran out (`hold-expired`) or was cancelled (`hold-cancelled`); the booking is already paid for (`already-confirmed`, with its `code`). |
+
 ## Film data and images
 
 The film details and the poster and backdrop images in `public/films` come from [The Movie Database (TMDB)](https://www.themoviedb.org). We use TMDB's images and film pages, not its API.

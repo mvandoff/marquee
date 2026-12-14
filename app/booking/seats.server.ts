@@ -1,11 +1,12 @@
-// The seat picker: one showing's room as it opens, read from the database as it is now.
+// The seat picker: one showing's room as it opens, and which of its seats are free, read from the
+// database as it is now.
 //
 // Nothing here imports React Router, and the `.server` in the name keeps the database out of the
 // browser's bundle.
 
 import { rooms } from "~/data/rooms";
 import { heldSeats } from "./checkout.server";
-import { MAX_SEATS, parseSeats, suggestReplacement, type SeatPicker } from "./seats";
+import { MAX_SEATS, parseSeats, suggestReplacement, type SeatAvailability, type SeatPicker } from "./seats";
 import { withFree, withTaken } from "./showings";
 import { getOtherShowings, getShowing } from "./showings.server";
 
@@ -43,5 +44,19 @@ export async function getSeatPicker(
     justTaken,
     replacement: suggestReplacement(room, shown.taken, picked, justTaken),
     elsewhere: shown.status === "sold-out" ? await getOtherShowings(found) : null,
+  };
+}
+
+/** Which of a showing's seats are free and which are taken right now, or null when there is no such showing. */
+export async function getSeatAvailability(id: string): Promise<SeatAvailability | null> {
+  const showing = await getShowing(id);
+  if (!showing) return null;
+  const room = rooms[showing.room];
+  const taken = new Set(showing.taken);
+  return {
+    showing,
+    room,
+    available: room.seats.filter((seat) => !taken.has(seat.id)).map((seat) => seat.id),
+    taken: showing.taken,
   };
 }

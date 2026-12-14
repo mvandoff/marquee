@@ -1,9 +1,9 @@
-// The seat picker, opened on a showing as the database has it now.
+// The seat picker, and which seats are free, read from a showing as the database has it now.
 
-import { beforeEach, expect, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
 import { rooms } from "~/data/rooms";
 import { emptyTestDatabase } from "../../db/testing";
-import { getSeatPicker } from "./seats.server";
+import { getSeatAvailability, getSeatPicker } from "./seats.server";
 import { addShowtimes, claim, sellAtBoxOffice } from "./testing";
 
 const MATINEE = "broad-street-1218-2-1345";
@@ -102,4 +102,35 @@ test("counts only a hold with time left, at this showing, as the customer's own"
     expect(await getSeatPicker(MATINEE, none, id)).toMatchObject({ showing: { taken: ["F7"] }, picked: [] });
   }
   expect(await getSeatPicker(MATINEE, none, other)).toMatchObject({ showing: { taken: [] }, picked: ["F7"] });
+});
+
+describe("getSeatAvailability", () => {
+  test("is the room and which of its seats are free and which are taken right now", async () => {
+    await sellAtBoxOffice(MATINEE, ["A3"]);
+    await claim(MATINEE, ["F7", "F8"]);
+    await claim(MATINEE, ["G1"], "Held", -1);
+    await claim(MATINEE, ["G2"], "Cancelled");
+
+    const availability = await getSeatAvailability(MATINEE);
+
+    expect(availability?.showing.id).toBe(MATINEE);
+    expect(availability?.room).toBe(rooms.large);
+    expect(availability?.taken).toEqual(["A3", "F7", "F8"]);
+    expect(availability?.available).toHaveLength(rooms.large.seats.length - 3);
+    expect(availability?.available).toContain("G1");
+    expect(availability?.available).toContain("G2");
+    expect(availability?.available).not.toContain("F7");
+  });
+
+  test("gives every seat of the room once, free or taken, in the room's order", async () => {
+    await claim(MATINEE, ["M5", "A3"]);
+    const availability = await getSeatAvailability(MATINEE);
+    const all = rooms.large.seats.map((seat) => seat.id);
+    expect(availability?.taken).toEqual(["A3", "M5"]);
+    expect(availability?.available).toEqual(all.filter((seat) => seat !== "A3" && seat !== "M5"));
+  });
+
+  test("is null for a showing there isn't", async () => {
+    expect(await getSeatAvailability("broad-street-1218-2-0300")).toBeNull();
+  });
 });

@@ -149,7 +149,7 @@ export async function heldSeats(bookingId: string, showingId: string): Promise<s
 
 /** A booking with its seats and its showing's room and price, and whether its hold's end is still to come. */
 const BOOKING = `
-  SELECT bookings.id, bookings.showtime_id, bookings.status, bookings.code, bookings.held_until,
+  SELECT bookings.id, bookings.showtime_id, bookings.status, bookings.code, bookings.held_until, bookings.paid_cents,
          bookings.held_until > now() AS live, ${SECONDS_LEFT} AS seconds_left,
          showtimes.room, showtimes.price_cents,
          ARRAY(SELECT seat_id FROM showtime_seats WHERE booking_id = bookings.id) AS seats
@@ -162,6 +162,8 @@ type BookingRow = {
   status: "Held" | "Confirmed" | "Expired" | "Cancelled";
   code: string | null;
   held_until: Date | null;
+  /** What was paid, once it is confirmed. */
+  paid_cents: number | null;
   live: boolean | null;
   seconds_left: number | null;
   room: RoomSize;
@@ -207,8 +209,10 @@ export async function getCheckout(bookingId: string): Promise<Checkout | null> {
   if (!booking || !showing) return null;
 
   const seats = seatsIn(rooms[showing.room], booking.seats);
-  const found = { bookingId: booking.id, order: { showing, seats, total: seats.length * showing.price } };
   const state = stateOf(booking);
+  // Paid for, the total is what was paid then, whatever a seat costs now.
+  const total = state === "confirmed" ? booking.paid_cents! : seats.length * showing.price;
+  const found = { bookingId: booking.id, order: { showing, seats, total } };
   if (state === "held") {
     return { ...found, state, heldUntil: booking.held_until!.toISOString(), secondsLeft: booking.seconds_left! };
   }
