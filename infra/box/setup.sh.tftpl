@@ -146,7 +146,7 @@ ${update_script}
 UPDATE
 chmod 0755 /usr/local/sbin/marquee-update
 
-step "install, build, migrate, seed and start"
-/usr/local/sbin/marquee-update --seed
+step "install, migrate, seed an empty database, build and start"
+/usr/local/sbin/marquee-update --seed-if-empty
 
 step "done"

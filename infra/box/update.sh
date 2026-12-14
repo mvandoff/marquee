@@ -1,6 +1,6 @@
 #!/bin/bash
 # Bring the box to origin/main and restart the app. Runs as root on the box: on first boot
-# (with --seed, to fill the new database) and from infra/deploy.sh on the Mac.
+# (with --seed-if-empty, to fill a new database) and from infra/deploy.sh on the Mac.
 set -euo pipefail
 
 app=/srv/marquee
@@ -23,16 +23,24 @@ as_marquee git reset --hard --quiet origin/main
 echo "== bun install"
 as_marquee bun install --frozen-lockfile 2>&1 | tail -n 5
 
-echo "== bun run build"
-as_marquee bun run build 2>&1 | tail -n 15
-
+# Before the build, so a migration that fails leaves the running build as it was.
 echo "== bun run db:migrate"
 with_database bun run db:migrate
 
-if [ "${1:-}" = "--seed" ]; then
-  echo "== bun run db:seed"
-  with_database bun run db:seed
+# Seeding empties the tables, so a new box seeds only a database with no showings: one that
+# replaces an earlier box keeps every booking.
+if [ "${1:-}" = "--seed-if-empty" ]; then
+  showings=$(with_database bun -e 'import { pool } from "./db/pool"; const { rows } = await pool.query("SELECT count(*)::int AS n FROM showtimes"); console.log(rows[0].n); await pool.end();')
+  if [ "$showings" = "0" ]; then
+    echo "== bun run db:seed"
+    with_database bun run db:seed
+  else
+    echo "== the database has $showings showings: not seeding"
+  fi
 fi
+
+echo "== bun run build"
+as_marquee bun run build 2>&1 | tail -n 15
 
 echo "== restart marquee"
 systemctl restart marquee

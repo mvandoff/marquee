@@ -18,8 +18,8 @@ All in `us-east-1`, in the account's default VPC, every resource tagged `Project
 | `box.tf` | The box: a t4g.small with a 20 GB gp3 disk, IMDSv2 only, an Elastic IP, and a security group that lets in 80 and 443 and nothing else. No SSH: its role allows SSM Session Manager and reading the one parameter below. |
 | `database.tf` | RDS Postgres 17 on a db.t4g.micro, 20 GB gp3, encrypted, in the box's zone, not publicly accessible, taking 5432 from the box's security group only. Its password is a `random_password`, and the app's whole `DATABASE_URL` is the SSM SecureString `/marquee/database-url`. |
 | `dns.tf` | One A record, `marquee.matthewvandoff.com` to the Elastic IP. It wins over the zone's `*.matthewvandoff.com` wildcard; no other record in the zone is touched. |
-| `box/setup.sh.tftpl` | The box's first boot (user data): Node, Bun and Caddy, the `marquee` user, the repo in `/srv/marquee`, Amazon's RDS CA bundle, `/etc/marquee/env` from the parameter, and the `caddy` and `marquee` services. Then it builds, migrates, seeds and starts the app. |
-| `box/update.sh` | Fetch and reset to `origin/main`, `bun install --frozen-lockfile`, `bun run build`, `bun run db:migrate`, restart `marquee`. First boot and `deploy.sh` both run it. |
+| `box/setup.sh.tftpl` | The box's first boot (user data): Node, Bun and Caddy, the `marquee` user, the repo in `/srv/marquee`, Amazon's RDS CA bundle, `/etc/marquee/env` from the parameter, and the `caddy` and `marquee` services. Then it migrates, seeds the database if it has no showings, builds and starts the app. |
+| `box/update.sh` | Fetch and reset to `origin/main`, `bun install --frozen-lockfile`, `bun run db:migrate`, `bun run build`, restart `marquee`. First boot and `deploy.sh` both run it. |
 | `box/Caddyfile.tftpl` | HTTPS, compression, `X-Robots-Tag: noindex, nofollow` on every response, its own `/robots.txt` that disallows everything, and a proxy to the app. |
 | `deploy.sh` | Deploys `main`: see below. |
 
@@ -38,9 +38,9 @@ terraform plan
 terraform apply
 ```
 
-The database takes about ten minutes to create, and the box's first boot about five more: it is up when https://marquee.matthewvandoff.com answers. Its progress is in `/var/log/cloud-init-output.log` on the box.
+The database takes five to ten minutes to create, and the box's first boot about two more: it is up when https://marquee.matthewvandoff.com answers. Its progress is in `/var/log/cloud-init-output.log` on the box.
 
-The two box scripts run on first boot only, so changing either and applying builds a new box, whose first boot seeds the database again. The database and the address stay. A newer Amazon Linux doesn't replace the box: `terraform apply -replace=aws_instance.box` takes it.
+The box's files run on first boot only, so changing `box/setup.sh.tftpl`, `box/update.sh` or `box/Caddyfile.tftpl` and applying builds a new box. So does `terraform apply -replace=aws_instance.box`, which is how to take a newer Amazon Linux: a new one alone doesn't replace the box. A new box keeps the data: the database and the address stay, and first boot seeds only a database with no showings. Starting the data over is always the command [below](#start-the-demos-data-over).
 
 The database password is in the state file, in the parameter, and in `/etc/marquee/env` on the box (readable by root and the `marquee` user only). The state bucket is private and encrypted, which is enough for a demo.
 
@@ -70,7 +70,7 @@ Seeding empties the tables, bookings included, and fills them again. On the box:
 
 ```bash
 cd /srv/marquee
-sudo -u marquee env PATH=/usr/local/bin:/usr/bin:/bin \
+sudo -u marquee env HOME=/var/lib/marquee PATH=/usr/local/bin:/usr/bin:/bin \
   bash -c 'set -a; . /etc/marquee/env; set +a; bun run db:seed'
 ```
 

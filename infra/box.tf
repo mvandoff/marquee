@@ -82,8 +82,9 @@ resource "aws_instance" "box" {
   vpc_security_group_ids = [aws_security_group.box.id]
   iam_instance_profile   = aws_iam_instance_profile.box.name
 
-  # First boot only. A change to either script builds a new box; the database and the
-  # address stay.
+  # First boot only. A change to box/setup.sh.tftpl, box/update.sh or box/Caddyfile.tftpl
+  # builds a new box on the next apply. The database, its bookings and the address stay:
+  # first boot seeds only a database with no showings.
   user_data = templatefile("${path.module}/box/setup.sh.tftpl", {
     region        = "us-east-1"
     domain        = local.domain

@@ -33,16 +33,35 @@ invocation() {
     --command-id "$command_id" --instance-id "$instance" --query "$1" --output text
 }
 
-status=Pending
+# Wait up to 15 minutes, longer than any build, and give up after a minute of the AWS CLI
+# failing outright (expired credentials, say).
+deadline=$((SECONDS + 900))
+failures=0
 while :; do
-  status=$(invocation Status 2>/dev/null || echo Pending)
+  if status=$(invocation Status 2>/dev/null); then
+    failures=0
+  else
+    status=Pending
+    failures=$((failures + 1))
+    if [ "$failures" -ge 12 ]; then
+      echo "The AWS CLI kept failing to read command $command_id: are your credentials still good?" >&2
+      exit 1
+    fi
+  fi
   case "$status" in
-    Pending | InProgress | Delayed) sleep 5 ;;
+    Pending | InProgress | Delayed) ;;
     *) break ;;
   esac
+  if [ "$SECONDS" -ge "$deadline" ]; then
+    echo "Gave up waiting on command $command_id after 15 minutes (last status: $status)." >&2
+    exit 1
+  fi
+  sleep 5
 done
 
-invocation StandardOutputContent
+# The CLI prints None for an empty field.
+output=$(invocation StandardOutputContent)
+[ "$output" != "None" ] && echo "$output"
 errors=$(invocation StandardErrorContent)
 if [ -n "$errors" ] && [ "$errors" != "None" ]; then
   echo "$errors" >&2
