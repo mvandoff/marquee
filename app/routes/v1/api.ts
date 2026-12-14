@@ -89,8 +89,3 @@ export function statusWord(state: Checkout["state"]): "Held" | "Confirmed" | "Ca
   const words = { held: "Held", confirmed: "Confirmed", cancelled: "Cancelled", expired: "Expired" } as const;
   return words[state];
 }
-
-/** Seat ids as a sentence: "F7", "F7 and F8", "F7, F8 and F9". */
-export function seatList(seats: string[]): string {
-  return seats.length < 2 ? seats.join("") : `${seats.slice(0, -1).join(", ")} and ${seats.at(-1)}`;
-}

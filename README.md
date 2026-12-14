@@ -18,6 +18,8 @@ bun run dev
 
 The app is then at `http://localhost:5173`.
 
+The calendar is pinned: the app's today is Sunday 13 December 2026, whatever the date, so the week on sale is always 13 to 19 December 2026. A hold's ten minutes run on the database's real clock all the same.
+
 | Script | What it does |
 | --- | --- |
 | `bun run dev` | Development server with hot reload |
@@ -66,7 +68,7 @@ Hold two seats:
 ```bash
 curl -X POST http://localhost:5173/v1/bookings \
   -H 'Content-Type: application/json' \
-  -d '{"showtimeId": "broad-street-1218-2-1345", "seats": ["F7", "F8"]}'
+  -d '{"showtimeId": "broad-street-1218-2-1345", "seats": ["E5", "E6"]}'
 ```
 
 ```json
@@ -77,7 +79,7 @@ Location: /v1/bookings/0b9d6c52-4f1e-4c8a-9d3e-2a7b1c5e8f40
   "bookingId": "0b9d6c52-4f1e-4c8a-9d3e-2a7b1c5e8f40",
   "showtimeId": "broad-street-1218-2-1345",
   "status": "Held",
-  "seats": ["F7", "F8"],
+  "seats": ["E5", "E6"],
   "totalCents": 2500,
   "heldUntil": "2026-12-13T19:10:00.000Z",
   "secondsLeft": 600
@@ -97,10 +99,10 @@ curl -X POST http://localhost:5173/v1/bookings/0b9d6c52-4f1e-4c8a-9d3e-2a7b1c5e8
 
 {
   "bookingId": "0b9d6c52-4f1e-4c8a-9d3e-2a7b1c5e8f40",
-  "code": "MQ7F-3K92",
+  "code": "MQ9C-4HTW",
   "status": "Confirmed",
   "showtimeId": "broad-street-1218-2-1345",
-  "seats": ["F7", "F8"],
+  "seats": ["E5", "E6"],
   "paidCents": 2500,
   "bookedAt": "2026-12-13T19:02:41.512Z"
 }
@@ -119,16 +121,16 @@ curl -X POST http://localhost:5173/v1/bookings/0b9d6c52-4f1e-4c8a-9d3e-2a7b1c5e8
   "bookingId": "0b9d6c52-4f1e-4c8a-9d3e-2a7b1c5e8f40",
   "showtimeId": "broad-street-1218-2-1345",
   "status": "Cancelled",
-  "seats": ["F7", "F8"]
+  "seats": ["E5", "E6"]
 }
 ```
 
-Every error has the same shape: `error`, a code to match on, `message`, a sentence to show, and anything that says more. Asking for a seat someone else has:
+Every error has the same shape: `error`, a code to match on, `message`, a sentence to show, and anything that says more. Asking for a seat someone else has, here E7 and F8 at the same showing, where the seeded booking MQ7F-3K92 owns F8:
 
 ```json
 409 Conflict
 
-{ "error": "seats-taken", "message": "F8 is taken. Nothing was held.", "taken": ["F8"], "kept": ["F7"] }
+{ "error": "seats-taken", "message": "F8 is taken. Nothing was held.", "taken": ["F8"], "kept": ["E7"] }
 ```
 
 | Status | When |

@@ -3,7 +3,11 @@
 
 import type { Room, RoomSeat } from "./rooms";
 
-/** The seats the fixture keeps free in any showing that isn't sold out, so the picker's examples always work. */
+/**
+ * The seats the fixture never sells in a showing that isn't sold out, so they can be counted on to
+ * be free there after a seed, except where one of the fixture's bookings owns them (MQ7F-3K92 does,
+ * at its showing).
+ */
 export const ALWAYS_FREE = ["F7", "F8"];
 
 function hash(text: string): number {

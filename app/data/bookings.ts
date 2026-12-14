@@ -21,7 +21,7 @@ export type BookingRecord = {
 
 export const bookings: BookingRecord[] = [
   {
-    // The booking the picker's and the checkout's examples lead to: opening day, a matinee.
+    // The seeded example ticket, which owns F7 and F8 at its showing: opening day, a matinee.
     code: "MQ7F-3K92",
     showing: "broad-street-1218-2-1345",
     seats: ["F7", "F8"],

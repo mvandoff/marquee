@@ -40,6 +40,21 @@ const commands: Record<string, () => Promise<void>> = {
   },
 };
 
+type Failure = { code?: string; message?: string; errors?: Failure[] };
+
+/** What went wrong, as a sentence. */
+function failure(error: unknown): string {
+  const { code, message, errors } = error as Failure;
+  // A refused connection has no message, and with more than one address to try it comes wrapped in an AggregateError.
+  if (code === "ECONNREFUSED" || errors?.some((each) => each.code === "ECONNREFUSED")) {
+    const url = new URL(databaseUrl());
+    return `couldn't reach Postgres at ${url.hostname}:${url.port || "5432"}. Is it running?`;
+  }
+  // 3D000: there is no such database yet.
+  const hint = code === "3D000" ? " Run `bun run db:create` first." : "";
+  return `${message}.${hint}`;
+}
+
 const command = commands[process.argv[2] ?? ""];
 if (!command) {
   console.error(`Usage: bun db/cli.ts ${Object.keys(commands).join(" | ")}`);
@@ -51,9 +66,7 @@ try {
   await command();
   console.log(`Done in ${((performance.now() - started) / 1000).toFixed(1)} s.`);
 } catch (error) {
-  // 3D000: there is no such database yet.
-  const hint = (error as { code?: string }).code === "3D000" ? " Run `bun run db:create` first." : "";
-  console.error(`${database}: ${(error as Error).message}.${hint}`);
+  console.error(`${database}: ${failure(error)}`);
   process.exitCode = 1;
 } finally {
   await pool.end();

@@ -2,7 +2,8 @@
 
 import type { Route } from "./+types/bookings";
 import { createHold } from "~/booking/checkout.server";
-import { answer, fail, json, methodNotAllowed, notFound, readBody, seatList, text, texts } from "../api";
+import { list } from "~/booking/format";
+import { answer, fail, json, methodNotAllowed, notFound, readBody, text, texts } from "../api";
 
 export function loader() {
   return methodNotAllowed("POST");
@@ -29,7 +30,7 @@ export function action({ request }: Route.ActionArgs) {
           { Location: `/v1/bookings/${result.bookingId}` },
         );
       case "refused":
-        return fail(409, "seats-taken", `${seatList(result.taken)} ${result.taken.length === 1 ? "is" : "are"} taken. Nothing was held.`, {
+        return fail(409, "seats-taken", `${list(result.taken)} ${result.taken.length === 1 ? "is" : "are"} taken. Nothing was held.`, {
           taken: result.taken,
           kept: result.kept,
         });
@@ -37,7 +38,7 @@ export function action({ request }: Route.ActionArgs) {
         return fail(
           400,
           "invalid-seats",
-          result.unknown.length > 0 ? `This room has no seat ${seatList(result.unknown)}.` : "Ask for at least one seat.",
+          result.unknown.length > 0 ? `This room has no seat ${list(result.unknown)}.` : "Ask for at least one seat.",
           { unknown: result.unknown },
         );
       case "too-many":

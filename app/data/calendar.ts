@@ -1,5 +1,5 @@
 // The fixture's clock. Everything that needs "today" or the booking window reads it from here,
-// so the stubbed pages never drift with the real date.
+// so the seeded week, and the pages that show it, never drift with the real date.
 
 /** Sunday 13 December 2026, ISO 8601. */
 export const TODAY = "2026-12-13";
