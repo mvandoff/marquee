@@ -14,12 +14,17 @@ export type Preferences = {
 
 const ONE_YEAR = 60 * 60 * 24 * 365;
 
-function readCookies(header: string | null): Map<string, string> {
+/** The cookies a request came with, by name. */
+export function readCookies(header: string | null): Map<string, string> {
   const cookies = new Map<string, string>();
   for (const pair of (header ?? "").split(";")) {
     const at = pair.indexOf("=");
-    if (at > 0)
+    if (at <= 0) continue;
+    try {
       cookies.set(pair.slice(0, at).trim(), decodeURIComponent(pair.slice(at + 1).trim()));
+    } catch {
+      // A value that can't be read ("%") is a cookie the site never set: the same as none.
+    }
   }
   return cookies;
 }

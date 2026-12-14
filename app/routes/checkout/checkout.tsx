@@ -1,56 +1,49 @@
 import { useEffect, useRef, useState } from "react";
-import { data, Form, redirect, useNavigation, type ShouldRevalidateFunctionArgs } from "react-router";
+import { data, Form, redirect, type ShouldRevalidateFunctionArgs } from "react-router";
 
 import type { Route } from "./+types/checkout";
 import { HOLD_ENDING_SECONDS, HOLD_SECONDS, type Payment, type PaymentErrors } from "~/booking/checkout";
+import { confirmBooking, getCheckout, holdAgain, releaseHold } from "~/booking/checkout.server";
 import { clockTime, list, money } from "~/booking/format";
-import { getShowingMiss } from "~/booking/missing";
+import { missingPage } from "~/booking/missing";
+import { afterHold } from "~/booking/own-hold";
 import { checkoutPath, showingPath, ticketPath } from "~/booking/paths";
-// The checkout the address describes, until this page opens on a booking's hold instead.
-import { getCheckout, placeBooking, sentBack, TYPED_WHEN_EXPIRED } from "~/booking/query-checkout.server";
 import { acrossWords, depthWords } from "~/booking/seats";
 import { BookingOrder, Countdown } from "~/components/booking-order/booking-order";
 import { useHold } from "~/components/booking-order/use-hold";
 import { Button, ButtonLink } from "~/components/button/button";
+import { useSending } from "~/components/button/use-sending";
 import { Field, FieldRow } from "~/components/field/field";
 import { HousePlan } from "~/components/house-plan/house-plan";
 import { Notice } from "~/components/notice/notice";
 import type { HeaderHandle } from "~/components/site-header/site-header";
-import { BackLink } from "~/components/text-link/text-link";
+import { BackButton } from "~/components/text-link/text-link";
 import { rooms, type Room, type RoomSeat } from "~/data/rooms";
 import "./checkout.css";
 
 /**
- * The checkout the address asks for, or the way out of it: a seat someone else has booked sends
- * the customer back to the seat picker to see which, and an address with no seats to the picker.
+ * Checkout opens on a booking's hold, while it stands or once it has run out. Any other booking
+ * has somewhere better to be: a paid one goes to its ticket, and one whose seats can't simply be
+ * held again goes to the seat picker.
  */
-async function open(id: string, request: Request) {
-  const address = new URL(request.url).searchParams;
-  const checkout = await getCheckout(id, { seats: address.get("seats"), hold: address.get("hold") });
-  if (!checkout) throw data(await getShowingMiss(id), { status: 404 });
-  if (checkout.state === "refused") {
-    throw redirect(showingPath(checkout.showing.id, { seats: checkout.kept, taken: checkout.taken }));
-  }
-  if (checkout.state === "empty") throw redirect(showingPath(checkout.showing.id));
-  return { checkout, address };
-}
+export async function loader({ params }: Route.LoaderArgs) {
+  const checkout = await getCheckout(params.bookingId);
+  if (!checkout) throw data(missingPage, { status: 404 });
+  const { showing, seats } = checkout.order;
 
-export async function loader({ params, request }: Route.LoaderArgs) {
-  const { checkout, address } = await open(params.id, request);
-  const hold = address.get("hold");
+  if (checkout.state === "confirmed") throw redirect(ticketPath(checkout.code));
+  // The customer gave the seats up: the picker has them chosen again, if they are still free.
+  if (checkout.state === "released") throw redirect(showingPath(showing.id, { seats: seats.map((seat) => seat.id) }));
+  // The hold ran out and someone else has some of the seats: the picker says which.
+  if (checkout.state === "expired" && checkout.taken.length > 0) {
+    throw redirect(showingPath(showing.id, { seats: checkout.kept, taken: checkout.taken }));
+  }
+
   return {
+    bookingId: checkout.bookingId,
     order: checkout.order,
-    // The form posts back to this checkout, built here rather than read from the request (whose
-    // address is the data request's when the browser loads it), so server and browser agree on it.
-    self:
-      checkoutPath(
-        checkout.order.showing.id,
-        checkout.order.seats.map((seat) => seat.id),
-      ) + (hold ? `&hold=${encodeURIComponent(hold)}` : ""),
+    // By the database's clock, as everything about a hold's time is: the page counts down from it.
     secondsLeft: checkout.state === "held" ? checkout.secondsLeft : 0,
-    sentBack: sentBack(address.get("check")),
-    // A hold that ran out while the form was being filled in: what had been typed, kept.
-    typed: checkout.state === "expired" ? TYPED_WHEN_EXPIRED : null,
   };
 }
 
@@ -65,22 +58,55 @@ function paymentFrom(form: FormData): Payment {
   };
 }
 
+/**
+ * The page's three forms post here. "Change seats" gives the hold up, "Hold again" holds a
+ * run-out booking's seats afresh, and the payment form, which names no intent, pays.
+ */
 export async function action({ params, request }: Route.ActionArgs) {
-  const { checkout } = await open(params.id, request);
-  // Only reachable without JavaScript: the page stops the form being sent once the hold ends.
-  if (checkout.state === "expired") return data({ expired: true as const }, { status: 409 });
+  const form = await request.formData();
+  const intent = form.get("intent");
 
-  const payment = paymentFrom(await request.formData());
-  const result = await placeBooking(checkout.order, payment);
-  // Sent back as an ordinary answer, not a 400: a mistake in a field is part of the form working,
-  // and a 4xx would have the browser log a failed request for it.
-  if ("errors" in result) return { errors: result.errors, values: payment };
-  throw redirect(ticketPath(result.code));
+  if (intent === "change-seats") {
+    const result = await releaseHold(params.bookingId);
+    if (result.state === "not-found") throw data(missingPage, { status: 404 });
+    if (result.state === "confirmed") return redirect(ticketPath(result.code));
+    // Given up now or ended before, the seats are for choosing again.
+    return redirect(showingPath(result.showingId, { seats: result.seats }));
+  }
+
+  if (intent === "hold-again") {
+    const result = await holdAgain(params.bookingId);
+    if (result.state === "not-found") throw data(missingPage, { status: 404 });
+    if (result.state === "already-confirmed") return redirect(ticketPath(result.code));
+    const { path, headers } = afterHold(result);
+    return redirect(path, { headers });
+  }
+
+  const payment = paymentFrom(form);
+  const result = await confirmBooking(params.bookingId, payment);
+  switch (result.state) {
+    // Paid for now, or before (the button pressed twice, or in another tab): its ticket either way.
+    case "confirmed":
+    case "already-confirmed":
+      return redirect(ticketPath(result.code));
+    // Sent back as an ordinary answer, not a 400: a mistake in a field is part of the form working,
+    // and a 4xx would have the browser log a failed request for it.
+    case "invalid":
+      return { errors: result.errors, values: payment };
+    // The hold ran out before the payment arrived: nothing was sold, and nothing typed goes back out.
+    case "expired":
+      return data({ expired: true as const }, { status: 409 });
+    case "released":
+      return redirect(showingPath(result.showingId, { seats: result.seats }));
+    case "not-found":
+      throw data(missingPage, { status: 404 });
+  }
 }
 
-// A form sent back keeps the page as it is: the hold runs on, and nothing is fetched again.
-export function shouldRevalidate({ formMethod, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs) {
-  return formMethod === "POST" ? false : defaultShouldRevalidate;
+// A payment refused because the hold ran out (409) has the page ask again how the booking stands,
+// which no other failed request does: its seats may have gone to someone else since.
+export function shouldRevalidate({ actionStatus, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs) {
+  return actionStatus === 409 || defaultShouldRevalidate;
 }
 
 // The seats are at one cinema: the header names it rather than offering a switch that would leave them.
@@ -146,21 +172,26 @@ function CheckoutPage({ loaderData, actionData }: Route.ComponentProps) {
   const yours = new Set(ids);
   const taken = new Set(showing.taken);
 
-  // One clock for the page and the order. Each answer from the loader (a hold taken again) restarts it.
+  // One clock for the page and the order, counting down from what the database said was left.
+  // Each answer from the loader (a hold taken again, a form sent back) starts it from that.
   const left = useHold(loaderData.secondsLeft, loaderData);
   const ended = left <= 0 || Boolean(actionData && "expired" in actionData);
   const ending = !ended && left <= HOLD_ENDING_SECONDS;
 
-  // From the moment Pay is pressed until the ticket opens, the redirect's load included.
-  const navigation = useNavigation();
-  const paying = navigation.state !== "idle" && navigation.formMethod === "POST";
+  // The page's forms all post here. From the moment one is sent until the page it leads to opens,
+  // the redirect's load included, its button says so and none of them can be sent again.
+  const self = checkoutPath(loaderData.bookingId);
+  const { sending, once } = useSending(self);
+  const intent = sending && String(sending.get("intent") ?? "pay");
+  const paying = intent === "pay";
+  const holding = intent === "hold-again";
 
-  const sent = actionData && "errors" in actionData ? actionData : loaderData.sentBack;
+  const sent = actionData && "errors" in actionData ? actionData : null;
   const errors: PaymentErrors = sent?.errors ?? {};
-  // What fills the fields as the page opens stays put when the hold is taken again: what was typed is kept.
-  const [initial] = useState(() => sent?.values ?? loaderData.typed ?? undefined);
-  const values = (actionData && "errors" in actionData ? actionData.values : undefined) ?? initial;
-  const [typed, setTyped] = useState(Boolean(loaderData.typed));
+  // The fields keep what is typed in them for as long as the page stands, a hold taken again
+  // included: nothing remounts. Only a page the server renders afresh needs it sent back.
+  const values = sent?.values;
+  const [typed, setTyped] = useState(false);
 
   // Sent back with mistakes: the first field to put right takes the focus, the caret after what
   // was typed, where the missing part goes.
@@ -177,7 +208,8 @@ function CheckoutPage({ loaderData, actionData }: Route.ComponentProps) {
   // it starts clearly below it, never a few pixels into it.
   const long = Object.keys(errors).length >= 2;
 
-  const changeSeats = showingPath(showing.id, { seats: ids });
+  // Once the hold has ended there is nothing to give up: the way to other seats is a plain link.
+  const otherSeats = showingPath(showing.id, { seats: ids });
   const plan = (unit: number, size: string) => (
     <HousePlan
       key={size}
@@ -199,7 +231,12 @@ function CheckoutPage({ loaderData, actionData }: Route.ComponentProps) {
         <div className="checkout__layout">
           {/* Once the hold has ended the notice's buttons are the ways on; the slot stays, so nothing moves. */}
           <div className="checkout__back" data-hidden={ended || undefined}>
-            <BackLink to={changeSeats}>Change seats</BackLink>
+            {/* Going back gives the hold up, so the seats are on sale again at once. */}
+            <Form method="post" action={self} replace onSubmit={once}>
+              <BackButton name="intent" value="change-seats" disabled={Boolean(sending)}>
+                Change seats
+              </BackButton>
+            </Form>
           </div>
 
           {/* One slot, the same height whichever fills it, so the form below never moves. */}
@@ -213,10 +250,25 @@ function CheckoutPage({ loaderData, actionData }: Route.ComponentProps) {
                 title="Your hold has ended"
                 actions={
                   <>
-                    <ButtonLink to={checkoutPath(showing.id, ids)} replace preventScrollReset>
-                      Hold {named} again
-                    </ButtonLink>
-                    <ButtonLink look="plain" size="small" to={changeSeats}>
+                    <Form
+                      method="post"
+                      action={self}
+                      className="checkout__again"
+                      replace
+                      preventScrollReset
+                      onSubmit={once}
+                    >
+                      <Button
+                        type="submit"
+                        name="intent"
+                        value="hold-again"
+                        disabled={holding}
+                        aria-busy={holding || undefined}
+                      >
+                        {holding ? `Holding ${named}` : `Hold ${named} again`}
+                      </Button>
+                    </Form>
+                    <ButtonLink look="plain" size="small" to={otherSeats}>
                       Choose other seats
                     </ButtonLink>
                   </>
@@ -242,10 +294,13 @@ function CheckoutPage({ loaderData, actionData }: Route.ComponentProps) {
 
           <Form
             method="post"
-            action={loaderData.self}
+            action={self}
             className="checkout__form"
             ref={form}
             noValidate
+            // The ticket takes this page's place: a paid checkout is nowhere to come back to.
+            replace
+            onSubmit={once}
             onInput={() => setTyped(true)}
           >
             <fieldset className="checkout__fields" disabled={ended}>

@@ -58,3 +58,48 @@ test("on a sold-out showing, says where else the film has seats", async () => {
 test("is null for a showing there isn't", async () => {
   expect(await getSeatPicker("broad-street-1218-2-0300", none)).toBeNull();
 });
+
+// The hold this browser already has at the showing, which the cookie names: its seats are the
+// customer's own, never someone else's.
+test("opens with the customer's own hold as their chosen seats, not as taken ones", async () => {
+  await sellAtBoxOffice(MATINEE, ["A3"]);
+  const own = await claim(MATINEE, ["F7", "F8"]);
+
+  const picker = await getSeatPicker(MATINEE, none, own);
+
+  expect(picker).toMatchObject({
+    showing: { taken: ["A3"], seatsLeft: 209 },
+    picked: ["F7", "F8"],
+    justTaken: [],
+  });
+});
+
+test("keeps the seats the address chose over the ones held, which are free to this customer all the same", async () => {
+  const own = await claim(MATINEE, ["F7", "F8"]);
+  await claim(MATINEE, ["F10"]);
+
+  const picker = await getSeatPicker(MATINEE, { seats: "F8,F9,F10", justTaken: null }, own);
+
+  expect(picker).toMatchObject({ showing: { taken: ["F10"] }, picked: ["F8", "F9"] });
+});
+
+test("never shows the customer's own seats as taken by someone else, whatever the address says", async () => {
+  const own = await claim(MATINEE, ["F7", "F8"]);
+  await claim(MATINEE, ["F9"]);
+
+  const picker = await getSeatPicker(MATINEE, { seats: null, justTaken: "F8,F9" }, own);
+
+  expect(picker).toMatchObject({ showing: { taken: ["F9"] }, picked: ["F7", "F8"], justTaken: ["F9"] });
+});
+
+test("counts only a hold with time left, at this showing, as the customer's own", async () => {
+  const ranOut = await claim(MATINEE, ["F7"], "Expired", -1);
+  const other = await claim(MATINEE, ["F7"]);
+  const elsewhere = await claim(LATER, ["G1"]);
+  const released = await claim(MATINEE, ["G2"], "Released");
+
+  for (const id of [ranOut, elsewhere, released, "nope", "3f2b8c1e-9a4d-4e7f-8b6a-1c2d3e4f5a6b", null]) {
+    expect(await getSeatPicker(MATINEE, none, id)).toMatchObject({ showing: { taken: ["F7"] }, picked: [] });
+  }
+  expect(await getSeatPicker(MATINEE, none, other)).toMatchObject({ showing: { taken: [] }, picked: ["F7"] });
+});

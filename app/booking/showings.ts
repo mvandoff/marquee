@@ -99,6 +99,13 @@ export function withTaken(showing: Showing, seats: string[]): Showing {
   return { ...showing, taken, seatsLeft, status: statusFor(seatsLeft, showing.seatCount) };
 }
 
+/** A showing with these seats free again: what is left, and how it is selling, counted again. */
+export function withFree(showing: Showing, seats: string[]): Showing {
+  const taken = showing.taken.filter((seat) => !seats.includes(seat));
+  const seatsLeft = showing.seatCount - taken.length;
+  return { ...showing, taken, seatsLeft, status: statusFor(seatsLeft, showing.seatCount) };
+}
+
 /** The day to show when the address names none, or one outside the booking window. */
 export function resolveDate(date: string | null | undefined): string {
   return date && isBookable(date) ? date : TODAY;

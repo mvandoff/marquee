@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { data } from "react-router";
+import { data, redirect } from "react-router";
 
 import type { Route } from "./+types/showing";
+import { createHold } from "~/booking/checkout.server";
 import { clockTime, weekdayName } from "~/booking/format";
 import { getShowingMiss } from "~/booking/missing";
+import { afterHold, readOwnHold } from "~/booking/own-hold";
 import { dayPath } from "~/booking/paths";
 import { leftByKind, MAX_SEATS, type SeatPicker } from "~/booking/seats";
 import { getSeatPicker } from "~/booking/seats.server";
@@ -17,12 +19,29 @@ import "./showing.css";
 
 export async function loader({ params, request }: Route.LoaderArgs) {
   const address = new URL(request.url).searchParams;
-  const picker = await getSeatPicker(params.id, {
-    seats: address.get("seats"),
-    justTaken: address.get("taken"),
-  });
+  const picker = await getSeatPicker(
+    params.id,
+    { seats: address.get("seats"), justTaken: address.get("taken") },
+    // Seats this browser already holds here are the customer's own: they open chosen, not taken.
+    readOwnHold(request.headers.get("Cookie"), params.id),
+  );
   if (!picker) throw data(await getShowingMiss(params.id), { status: 404 });
   return picker;
+}
+
+/**
+ * "Continue to checkout": holds the seats the order posts and goes to checkout on the booking
+ * that holds them, or back to the picker when it can't have them, to see which went. A hold this
+ * browser already has here gives way to the new one, so asking again never refuses a customer
+ * their own seats.
+ */
+export async function action({ params, request }: Route.ActionArgs) {
+  const form = await request.formData();
+  const seats = String(form.get("seats") ?? "").split(",").filter(Boolean);
+  const result = await createHold(params.id, seats, readOwnHold(request.headers.get("Cookie"), params.id));
+  if (result.state === "not-found") throw data(await getShowingMiss(params.id), { status: 404 });
+  const { path, headers } = afterHold(result, seats);
+  return redirect(path, { headers });
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {

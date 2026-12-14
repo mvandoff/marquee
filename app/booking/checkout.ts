@@ -46,12 +46,21 @@ export type HoldResult =
   /** No showing has that id, or it is not on a day that can be booked. */
   | { state: "not-found" };
 
+/**
+ * What asking for a booking's seats again comes to: a hold of its own, as `createHold` answers,
+ * unless the booking is paid for, which has its ticket instead.
+ */
+export type HoldAgain = HoldResult | { state: "already-confirmed"; code: string };
+
 /** A booking as it stands, read by its id. */
 export type Checkout = { bookingId: string; order: Order } & (
   /** The seats are the customer's until the hold runs out. `heldUntil` is an instant, ISO 8601 in UTC. */
   | { state: "held"; heldUntil: string; secondsLeft: number }
-  /** The hold ran out before they paid: the seats are back on sale. */
-  | { state: "expired" }
+  /**
+   * The hold ran out before they paid: the seats are back on sale. `taken` names the ones someone
+   * else has since, `kept` the rest, which could be held again.
+   */
+  | { state: "expired"; kept: string[]; taken: string[] }
   /** The customer gave the seats up. */
   | { state: "released" }
   /** Paid for: `code` opens its ticket. */
@@ -87,10 +96,10 @@ export type Confirmation =
     }
   /** The form has mistakes. The hold stands as it was. */
   | { state: "invalid"; errors: PaymentErrors }
-  /** The hold ran out first: nothing was sold. */
-  | { state: "expired" }
+  /** The hold ran out first: nothing was sold. It says which showing and seats the hold was for. */
+  | { state: "expired"; showingId: string; seats: string[] }
   /** The customer had given the seats up. */
-  | { state: "released" }
+  | { state: "released"; showingId: string; seats: string[] }
   /** It was paid for before: `code` is the ticket it already has. */
   | { state: "already-confirmed"; code: string }
   | { state: "not-found" };

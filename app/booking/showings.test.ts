@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { defaultCinema } from "~/data/cinemas";
 import { films } from "~/data/films";
-import { FEW_LEFT, getMissingShowing, readShowingId, resolveDate, statusFor, withTaken, type Showing } from "./showings";
+import { FEW_LEFT, getMissingShowing, readShowingId, resolveDate, statusFor, withFree, withTaken, type Showing } from "./showings";
 
 describe("statusFor", () => {
   test("is sold out with no seat left", () => {
@@ -17,6 +17,38 @@ describe("statusFor", () => {
 
   test("is open with more than that", () => {
     expect(statusFor(FEW_LEFT + 1, 210)).toBe("open");
+  });
+});
+
+describe("withFree", () => {
+  const showing: Showing = {
+    id: "broad-street-1218-8-1300",
+    cinema: defaultCinema,
+    film: films[0],
+    date: "2026-12-18",
+    time: "13:00",
+    screen: 8,
+    room: "small",
+    price: 1250,
+    taken: ["A2", "B1", "C5"],
+    seatCount: 78,
+    seatsLeft: 75,
+    status: "open",
+  };
+
+  test("takes seats out of the taken ones and counts what is left again", () => {
+    expect(withFree(showing, ["B1", "C5"])).toEqual({ ...showing, taken: ["A2"], seatsLeft: 77 });
+  });
+
+  test("makes nothing of a seat that was free already, and leaves the showing it was given as it was", () => {
+    expect(withFree(showing, ["H3"])).toEqual(showing);
+    expect(withFree(showing, [])).toEqual(showing);
+    expect(showing.taken).toEqual(["A2", "B1", "C5"]);
+  });
+
+  test("says how the showing is selling now", () => {
+    const soldOut = { ...showing, taken: ["A2"], seatCount: 1, seatsLeft: 0, status: "sold-out" as const };
+    expect(withFree(soldOut, ["A2"])).toMatchObject({ taken: [], seatsLeft: 1, status: "few" });
   });
 });
 

@@ -15,6 +15,11 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
+  /* It is a form's button when going back does something first: nothing of a button shows. */
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
   color: var(--color-quiet);
   font-size: var(--text-ui);
   font-weight: 500;

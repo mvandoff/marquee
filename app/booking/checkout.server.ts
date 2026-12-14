@@ -26,12 +26,13 @@ import {
   isBookingId,
   type Checkout,
   type Confirmation,
+  type HoldAgain,
   type HoldResult,
   type Payment,
   type Release,
 } from "./checkout";
 import { chooseSeats, MAX_SEATS, seatsIn } from "./seats";
-import { withTaken } from "./showings";
+import { withFree, withTaken } from "./showings";
 import { findShowing, getShowing, type Database } from "./showings.server";
 import { newTicketCode } from "./tickets";
 
@@ -41,8 +42,14 @@ const SECONDS_LEFT = "ceil(extract(epoch FROM held_until - now()))::int";
 /**
  * Holds seats at a showing for `HOLD_SECONDS`, all of them or none. When someone else has any of
  * them, nothing is held and the answer names exactly which were taken and which were still free.
+ *
+ * `giveUp` is the booking the customer already holds seats under, when they have one: a hold with
+ * time left at this showing is given up for the new one in the same transaction, so its seats are
+ * theirs to ask for again and never count as taken. They move from one set of seats to the other
+ * whole: refused, they keep the old hold as it was, and held, they never keep both. Anything else
+ * the id names (no booking, another showing's, one that is paid for or has ended) is left alone.
  */
-export async function createHold(showingId: string, seatIds: string[]): Promise<HoldResult> {
+export async function createHold(showingId: string, seatIds: string[], giveUp?: string | null): Promise<HoldResult> {
   // What is being asked for is checked before anything is locked.
   const asked = await getShowing(showingId);
   if (!asked) return { state: "not-found" };
@@ -70,12 +77,22 @@ export async function createHold(showingId: string, seatIds: string[]): Promise<
       [showingId],
     );
 
+    // The customer's own hold, kept to this transaction: paying for it or releasing it waits.
+    const own = giveUp ? await lockBooking(giveUp, tx) : null;
+    const mine = own && own.showtime_id === showingId && stateOf(own) === "held" ? own.seats : [];
+
     // Read behind the lock, in a statement of its own, so it sees every hold made before this one.
     const showing = await findShowing(showingId, tx);
     if (!showing) return { state: "not-found" };
-    const taken = wanted.filter((seat) => showing.taken.includes(seat));
+    const taken = wanted.filter((seat) => showing.taken.includes(seat) && !mine.includes(seat));
     if (taken.length > 0) {
       return { state: "refused", showing, kept: wanted.filter((seat) => !taken.includes(seat)), taken };
+    }
+
+    // The old hold goes only now that the new one is certain. Bookings before seats, as everywhere.
+    if (own && mine.length > 0) {
+      await tx.query("UPDATE bookings SET status = 'Released' WHERE id = $1", [own.id]);
+      await tx.query("UPDATE showtime_seats SET status = 'Released' WHERE booking_id = $1 AND status = 'Held'", [own.id]);
     }
 
     // The booking and its seats in one statement, with one end between them. Should this code
@@ -99,11 +116,33 @@ export async function createHold(showingId: string, seatIds: string[]): Promise<
     return {
       state: "held",
       bookingId: hold.id,
-      order: { showing: withTaken(showing, wanted), seats, total: seats.length * showing.price },
+      order: { showing: withTaken(withFree(showing, mine), wanted), seats, total: seats.length * showing.price },
       heldUntil: hold.held_until.toISOString(),
       secondsLeft: hold.seconds_left,
     };
   });
+}
+
+/**
+ * Holds a booking's seats afresh, as a booking of its own: what the customer asks for when their
+ * hold ran out before they paid. A hold that still has time left gives way to the new one, so a
+ * page whose clock ran a second ahead of the database's is not refused its own seats. A booking
+ * that is paid for holds nothing: it has its ticket.
+ */
+export async function holdAgain(bookingId: string): Promise<HoldAgain> {
+  const booking = await findBooking(bookingId);
+  if (!booking) return { state: "not-found" };
+  if (booking.status === "Confirmed") return { state: "already-confirmed", code: booking.code! };
+  return createHold(booking.showtime_id, booking.seats, booking.id);
+}
+
+/**
+ * The seats a booking holds at a showing right now: the ones that are this customer's own there.
+ * None unless it is a hold with time left, at that showing.
+ */
+export async function heldSeats(bookingId: string, showingId: string): Promise<string[]> {
+  const booking = await findBooking(bookingId);
+  return booking && booking.showtime_id === showingId && stateOf(booking) === "held" ? booking.seats : [];
 }
 
 /** A booking with its seats and its showing's room and price, and whether its hold's end is still to come. */
@@ -169,7 +208,11 @@ export async function getCheckout(bookingId: string): Promise<Checkout | null> {
     return { ...found, state, heldUntil: booking.held_until!.toISOString(), secondsLeft: booking.seconds_left! };
   }
   if (state === "confirmed") return { ...found, state, code: booking.code! };
-  return { ...found, state };
+  if (state === "released") return { ...found, state };
+  // A hold that has ended no longer counts in `showing.taken`: what is there is someone else's.
+  const ids = seats.map((seat) => seat.id);
+  const taken = ids.filter((seat) => showing.taken.includes(seat));
+  return { ...found, state, kept: ids.filter((seat) => !taken.includes(seat)), taken };
 }
 
 /** How many codes a confirmation draws before it gives up. With a billion codes, the second draw is already rare. */
@@ -204,12 +247,12 @@ export async function confirmBooking(
     if (!booking) return { state: "not-found" };
     const state = stateOf(booking);
     if (state === "confirmed") return { state: "already-confirmed", code: booking.code! };
-    if (state !== "held") return { state };
+    const seats = seatIdsOf(booking);
+    if (state !== "held") return { state, showingId: booking.showtime_id, seats };
 
     await tx.query("UPDATE showtime_seats SET status = 'Confirmed', held_until = NULL WHERE booking_id = $1 AND status = 'Held'", [
       booking.id,
     ]);
-    const seats = seatIdsOf(booking);
     const paid = seats.length * booking.price_cents;
 
     // A code another booking already has would break the unique constraint on it, and an error

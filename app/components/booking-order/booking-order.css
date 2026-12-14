@@ -17,6 +17,11 @@
   font-size: var(--text-lead);
 }
 
+/* The way on is a form that posts the seats: its button fills the column as a link did. */
+.booking-order__continue {
+  display: grid;
+}
+
 .booking-order__note {
   color: var(--color-quiet);
   font-size: var(--text-ui);

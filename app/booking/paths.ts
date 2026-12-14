@@ -26,9 +26,9 @@ export function showingPath(id: string, chosen?: { seats?: string[]; taken?: str
   return `/showings/${id}${search ? `?${search}` : ""}`;
 }
 
-/** Checkout for a showing and the seats being held. */
-export function checkoutPath(id: string, seats: string[]): string {
-  return `/showings/${id}/checkout?seats=${seats.join(",")}`;
+/** Checkout for a booking: the hold on its seats while the customer pays. */
+export function checkoutPath(bookingId: string): string {
+  return `/checkout/${bookingId}`;
 }
 
 /** A confirmed booking's ticket. */

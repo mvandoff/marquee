@@ -43,6 +43,3 @@ export const bookings: BookingRecord[] = [
     bookedAt: "2026-12-12T19:05:00",
   },
 ];
-
-/** The booking the query-string checkout always ends in, whatever was entered. */
-export const EXAMPLE_BOOKING = bookings[0];

@@ -52,6 +52,11 @@
   visibility: hidden;
 }
 
+/* "Hold again" is a form that posts: its button fills the notice's column as a link did. */
+.checkout__again {
+  display: grid;
+}
+
 .checkout__form {
   grid-area: form;
   display: grid;

@@ -6,7 +6,7 @@ import { rooms } from "~/data/rooms";
 import { pool } from "../../db/pool";
 import { emptyTestDatabase } from "../../db/testing";
 import { HOLD_SECONDS, type HoldResult } from "./checkout";
-import { confirmBooking, createHold, getCheckout, releaseHold } from "./checkout.server";
+import { confirmBooking, createHold, getCheckout, holdAgain, releaseHold } from "./checkout.server";
 import { MAX_SEATS } from "./seats";
 import {
   activeSeats,
@@ -219,6 +219,207 @@ describe("createHold", () => {
   });
 });
 
+describe("createHold, given the hold the customer already has", () => {
+  test("gives the old hold up and holds the new seats, the ones the two share included", async () => {
+    const old = await hold(["F7", "F8"]);
+
+    const result = await createHold(MATINEE, ["F8", "F9"], old.bookingId);
+
+    if (result.state !== "held") throw new Error(result.state);
+    expect(result.bookingId).not.toBe(old.bookingId);
+    expect(ids(result)).toEqual(["F8", "F9"]);
+    expect(result.secondsLeft).toBe(HOLD_SECONDS);
+    expect(await stored(old.bookingId)).toMatchObject({ booking: "Released", seats: { F7: "Released", F8: "Released" } });
+    expect(await stored(result.bookingId)).toMatchObject({ booking: "Held", seats: { F8: "Held", F9: "Held" }, live: true });
+    expect(await activeSeats(MATINEE)).toEqual({ F8: result.bookingId, F9: result.bookingId });
+  });
+
+  test("holds the same seats afresh when they are asked for again", async () => {
+    const old = await hold(["F7", "F8"]);
+    await endHoldIn(old.bookingId, 30);
+
+    const result = await createHold(MATINEE, ["F7", "F8"], old.bookingId);
+
+    expect(result).toMatchObject({ state: "held", secondsLeft: HOLD_SECONDS });
+    if (result.state !== "held") throw new Error(result.state);
+    expect(await stored(old.bookingId)).toMatchObject({ booking: "Released" });
+    expect(await activeSeats(MATINEE)).toEqual({ F7: result.bookingId, F8: result.bookingId });
+  });
+
+  test("answers with the showing as it now stands: the seats given up are free", async () => {
+    await sellAtBoxOffice(MATINEE, ["A3"]);
+    const old = await hold(["F7", "F8"]);
+    const result = await createHold(MATINEE, ["G1"], old.bookingId);
+    if (result.state !== "held") throw new Error(result.state);
+    expect(result.order.showing.taken).toEqual(["A3", "G1"]);
+    expect(result.order.showing.seatsLeft).toBe(rooms.large.seats.length - 2);
+  });
+
+  test("refused a seat someone else has, keeps the old hold exactly as it was", async () => {
+    const old = await hold(["F7", "F8"]);
+    await hold(["F9"]);
+    const before = await everything();
+
+    const result = await createHold(MATINEE, ["F7", "F8", "F9", "F10"], old.bookingId);
+
+    // The customer's own seats are not among the ones that went.
+    expect(result).toMatchObject({ state: "refused", kept: ["F7", "F8", "F10"], taken: ["F9"] });
+    expect(await everything()).toBe(before);
+    expect(await stored(old.bookingId)).toMatchObject({ booking: "Held", seats: { F7: "Held", F8: "Held" }, live: true });
+  });
+
+  test("asked for seats that are no seats, or too many, keeps the old hold too", async () => {
+    const old = await hold(["F7"]);
+    const before = await everything();
+    expect(await createHold(MATINEE, ["Z9"], old.bookingId)).toMatchObject({ state: "invalid" });
+    expect(await createHold(MATINEE, [], old.bookingId)).toMatchObject({ state: "invalid" });
+    const row = ["F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "F13"];
+    expect(await createHold(MATINEE, row, old.bookingId)).toMatchObject({ state: "too-many" });
+    expect(await everything()).toBe(before);
+  });
+
+  test("leaves a hold at another showing alone", async () => {
+    const elsewhere = await hold(["F7"], EVENING);
+    const result = await createHold(MATINEE, ["F7"], elsewhere.bookingId);
+    expect(result).toMatchObject({ state: "held" });
+    expect(await stored(elsewhere.bookingId)).toMatchObject({ booking: "Held", seats: { F7: "Held" }, live: true });
+  });
+
+  test("gives up nothing for a hold that has run out: its seats are anyone's", async () => {
+    const old = await hold(["F7", "F8"]);
+    await runOut(old.bookingId);
+    const other = await hold(["F8"]);
+
+    expect(await createHold(MATINEE, ["F7", "F8"], old.bookingId)).toMatchObject({ state: "refused", kept: ["F7"], taken: ["F8"] });
+
+    expect(await stored(old.bookingId)).toMatchObject({ booking: "Expired" });
+    expect(await activeSeats(MATINEE)).toEqual({ F8: other.bookingId });
+  });
+
+  test("never gives up a booking that is paid for", async () => {
+    const paid = await hold(["F7", "F8"]);
+    await confirmBooking(paid.bookingId, PAYMENT);
+
+    expect(await createHold(MATINEE, ["F8", "F9"], paid.bookingId)).toMatchObject({ state: "refused", kept: ["F9"], taken: ["F8"] });
+
+    expect(await stored(paid.bookingId)).toMatchObject({ booking: "Confirmed", seats: { F7: "Confirmed", F8: "Confirmed" } });
+  });
+
+  test("holds as if nothing were given for an id no booking has, or anything that isn't an id", async () => {
+    await hold(["F7"]);
+    expect(await createHold(MATINEE, ["F8"], NO_SUCH_BOOKING)).toMatchObject({ state: "held" });
+    expect(await createHold(MATINEE, ["F9"], "nope")).toMatchObject({ state: "held" });
+    expect(await createHold(MATINEE, ["F7"], "nope")).toMatchObject({ state: "refused", taken: ["F7"] });
+    expect(await createHold(MATINEE, ["F10"], null)).toMatchObject({ state: "held" });
+  });
+
+  test("asked twice at the same moment, gives the old hold up once and holds the seats once", async () => {
+    for (let round = 0; round < 10; round++) {
+      await emptyShowing();
+      const old = await hold(["F7", "F8"]);
+
+      const results = await Promise.all([
+        createHold(MATINEE, ["F8", "F9"], old.bookingId),
+        createHold(MATINEE, ["F8", "F9"], old.bookingId),
+      ]);
+
+      const held = results.filter((result) => result.state === "held");
+      expect(held).toHaveLength(1);
+      expect(results.filter((result) => result.state === "refused")).toHaveLength(1);
+      if (held[0].state !== "held") throw new Error(held[0].state);
+      expect(await stored(old.bookingId)).toMatchObject({ booking: "Released" });
+      expect(await activeSeats(MATINEE)).toEqual({ F8: held[0].bookingId, F9: held[0].bookingId });
+    }
+  });
+
+  test("given up for new seats while it is being paid for, it ends one way or the other, never between", async () => {
+    for (let round = 0; round < 10; round++) {
+      await emptyShowing();
+      const old = await hold(["F7", "F8"]);
+
+      const [paid, moved] = await Promise.all([
+        confirmBooking(old.bookingId, PAYMENT),
+        createHold(MATINEE, ["F8", "F9"], old.bookingId),
+      ]);
+
+      if (paid.state === "confirmed") {
+        // Paid first: the booking is sold as it was, and F8 is refused to the move.
+        expect(moved).toMatchObject({ state: "refused", kept: ["F9"], taken: ["F8"] });
+        expect(await activeSeats(MATINEE)).toEqual({ F7: old.bookingId, F8: old.bookingId });
+      } else {
+        // Moved first: there was no hold left to pay for.
+        expect(paid).toMatchObject({ state: "released" });
+        if (moved.state !== "held") throw new Error(moved.state);
+        expect(await activeSeats(MATINEE)).toEqual({ F8: moved.bookingId, F9: moved.bookingId });
+      }
+    }
+  });
+});
+
+describe("holdAgain", () => {
+  test("holds a run-out booking's seats afresh, as a booking of its own", async () => {
+    const old = await hold(["F7", "F8"]);
+    await runOut(old.bookingId);
+
+    const result = await holdAgain(old.bookingId);
+
+    if (result.state !== "held") throw new Error(result.state);
+    expect(result.bookingId).not.toBe(old.bookingId);
+    expect(result.order.showing.id).toBe(MATINEE);
+    expect(ids(result)).toEqual(["F7", "F8"]);
+    expect(result.secondsLeft).toBe(HOLD_SECONDS);
+    expect(await stored(old.bookingId)).toMatchObject({ booking: "Expired" });
+    expect(await activeSeats(MATINEE)).toEqual({ F7: result.bookingId, F8: result.bookingId });
+  });
+
+  test("is refused the seats someone else took in the meantime, and says which", async () => {
+    const old = await hold(["F7", "F8"]);
+    await runOut(old.bookingId);
+    await hold(["F8"]);
+
+    expect(await holdAgain(old.bookingId)).toMatchObject({
+      state: "refused",
+      showing: { id: MATINEE },
+      kept: ["F7"],
+      taken: ["F8"],
+    });
+  });
+
+  test("takes the place of a hold that still has time left, rather than being refused its own seats", async () => {
+    const old = await hold(["F7", "F8"]);
+    await endHoldIn(old.bookingId, 1);
+
+    const result = await holdAgain(old.bookingId);
+
+    if (result.state !== "held") throw new Error(result.state);
+    expect(await stored(old.bookingId)).toMatchObject({ booking: "Released", seats: { F7: "Released", F8: "Released" } });
+    expect(await activeSeats(MATINEE)).toEqual({ F7: result.bookingId, F8: result.bookingId });
+  });
+
+  test("holds the seats of a booking the customer gave up", async () => {
+    const old = await hold(["F7"]);
+    await releaseHold(old.bookingId);
+    expect(await holdAgain(old.bookingId)).toMatchObject({ state: "held" });
+  });
+
+  test("holds nothing for a booking that is paid for, and answers with its ticket's code", async () => {
+    const old = await hold(["F7"]);
+    const paid = await confirmBooking(old.bookingId, PAYMENT);
+    if (paid.state !== "confirmed") throw new Error(paid.state);
+    const before = await everything();
+
+    expect(await holdAgain(old.bookingId)).toEqual({ state: "already-confirmed", code: paid.code });
+
+    expect(await everything()).toBe(before);
+  });
+
+  test("knows no booking by an id none has, or by anything that isn't an id", async () => {
+    expect(await holdAgain(NO_SUCH_BOOKING)).toEqual({ state: "not-found" });
+    expect(await holdAgain("nope")).toEqual({ state: "not-found" });
+    expect(await count("bookings")).toBe(0);
+  });
+});
+
 /** What a round of holds asked for at the same moment left behind, checked from every side. */
 async function expectNoSeatTwice(parties: string[][], results: HoldResult[]) {
   const winners = results.flatMap((result, index) => (result.state === "held" ? [{ result, seats: parties[index] }] : []));
@@ -409,6 +610,8 @@ describe("getCheckout", () => {
     const checkout = await getCheckout(held.bookingId);
 
     expect(checkout).toMatchObject({ state: "expired", bookingId: held.bookingId, order: { total: 2500 } });
+    // Nobody has them yet: all of them could be held again.
+    expect(checkout).toMatchObject({ kept: ["F7", "F8"], taken: [] });
     expect(checkout?.order.seats.map((seat) => seat.id)).toEqual(["F7", "F8"]);
     expect(await stored(held.bookingId)).toMatchObject({ booking: "Held" });
   });
@@ -423,6 +626,8 @@ describe("getCheckout", () => {
     expect(checkout).toMatchObject({ state: "expired" });
     expect(checkout?.order.seats.map((seat) => seat.id)).toEqual(["F7", "F8"]);
     expect(checkout?.order.showing.taken).toEqual(["F7"]);
+    // Which of its seats could still be held again, and which someone else now has.
+    expect(checkout).toMatchObject({ kept: ["F8"], taken: ["F7"] });
   });
 
   test("is released once the customer has given the seats up", async () => {
@@ -533,7 +738,8 @@ describe("confirmBooking", () => {
     await runOut(held.bookingId);
     const before = await everything();
 
-    expect(await confirmBooking(held.bookingId, PAYMENT)).toEqual({ state: "expired" });
+    // It says which showing and seats the hold was for, so the customer can be shown the way back to them.
+    expect(await confirmBooking(held.bookingId, PAYMENT)).toEqual({ state: "expired", showingId: MATINEE, seats: ["F7", "F8"] });
 
     expect(await everything()).toBe(before);
     expect(await stored(held.bookingId)).toMatchObject({ booking: "Held", seats: { F7: "Held", F8: "Held" }, code: null, live: false });
@@ -544,7 +750,7 @@ describe("confirmBooking", () => {
     await runOut(first.bookingId);
     const second = await hold(["F8", "F9"]);
 
-    expect(await confirmBooking(first.bookingId, PAYMENT)).toEqual({ state: "expired" });
+    expect(await confirmBooking(first.bookingId, PAYMENT)).toMatchObject({ state: "expired" });
 
     expect(await stored(first.bookingId)).toMatchObject({ booking: "Expired", seats: { F7: "Expired", F8: "Expired" }, code: null });
     expect(await activeSeats(MATINEE)).toEqual({ F8: second.bookingId, F9: second.bookingId });
@@ -554,7 +760,7 @@ describe("confirmBooking", () => {
   test("never confirms a hold the customer gave up", async () => {
     const held = await hold(["F7"]);
     await releaseHold(held.bookingId);
-    expect(await confirmBooking(held.bookingId, PAYMENT)).toEqual({ state: "released" });
+    expect(await confirmBooking(held.bookingId, PAYMENT)).toEqual({ state: "released", showingId: MATINEE, seats: ["F7"] });
     expect(await stored(held.bookingId)).toMatchObject({ booking: "Released", seats: { F7: "Released" }, code: null });
   });
 
@@ -765,7 +971,7 @@ describe("releaseHold", () => {
         expect(released).toMatchObject({ state: "confirmed", code: paid.code });
         expect(now).toMatchObject({ booking: "Confirmed", seats: { F7: "Confirmed", F8: "Confirmed" }, code: paid.code });
       } else {
-        expect(paid).toEqual({ state: "released" });
+        expect(paid).toEqual({ state: "released", showingId: MATINEE, seats: ["F7", "F8"] });
         expect(released).toMatchObject({ state: "released" });
         expect(now).toMatchObject({ booking: "Released", seats: { F7: "Released", F8: "Released" }, code: null });
       }

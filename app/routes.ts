@@ -7,7 +7,7 @@ export default [
     index("routes/home/home.tsx"),
     route("films/:slug", "routes/film/film.tsx"),
     route("showings/:id", "routes/showing/showing.tsx"),
-    route("showings/:id/checkout", "routes/checkout/checkout.tsx"),
+    route("checkout/:bookingId", "routes/checkout/checkout.tsx"),
     route("tickets/:code", "routes/ticket/ticket.tsx"),
     // Any other address: a 404 the same boundary words.
     route("*", "routes/nowhere/nowhere.tsx"),

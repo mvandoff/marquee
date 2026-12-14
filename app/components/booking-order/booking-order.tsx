@@ -1,9 +1,12 @@
+import { Form } from "react-router";
+
 import { HOLD_ENDING_SECONDS, HOLD_SECONDS } from "~/booking/checkout";
 import { clockTime, countdown, money, weekdayName } from "~/booking/format";
-import { checkoutPath, dayPath, filmPath } from "~/booking/paths";
+import { dayPath, filmPath, showingPath } from "~/booking/paths";
 import { acrossWords, leftByKind, MAX_SEATS } from "~/booking/seats";
 import type { OtherShowings, Showing } from "~/booking/showings";
 import { Button, ButtonLink } from "~/components/button/button";
+import { useSending } from "~/components/button/use-sending";
 import { ShowingFacts } from "~/components/showing-facts/showing-facts";
 import { roomFloor, Showtimes } from "~/components/showtimes/showtimes";
 import { rooms, type Room, type RoomSeat } from "~/data/rooms";
@@ -89,6 +92,9 @@ export function BookingOrder(props: Choosing | Checkout | Confirmed) {
   // space counts places.
   const places = form !== "checkout" && seats.some((seat) => seat.kind === "wheelchair");
   const things = places ? "places" : "seats";
+  // While choosing, the way on posts the seats to the showing, which holds them: see its action.
+  const hold = showingPath(showing.id);
+  const { sending, once } = useSending(hold);
 
   return (
     <section className="booking-order" aria-label="Your order">
@@ -159,16 +165,20 @@ export function BookingOrder(props: Choosing | Checkout | Confirmed) {
           {form === "choosing" && (
             <>
               {seats.length > 0 ? (
-                <ButtonLink
-                  wide
-                  look={props.waiting ? "plain" : "lit"}
-                  to={checkoutPath(
-                    showing.id,
-                    seats.map((seat) => seat.id),
-                  )}
-                >
-                  Continue to checkout
-                </ButtonLink>
+                <Form method="post" action={hold} className="booking-order__continue" onSubmit={once}>
+                  <input type="hidden" name="seats" value={seats.map((seat) => seat.id).join(",")} />
+                  <Button
+                    type="submit"
+                    wide
+                    look={props.waiting ? "plain" : "lit"}
+                    disabled={Boolean(sending)}
+                    aria-busy={Boolean(sending) || undefined}
+                  >
+                    {sending
+                      ? `Holding your ${seats.length === 1 ? things.slice(0, -1) : things}`
+                      : "Continue to checkout"}
+                  </Button>
+                </Form>
               ) : (
                 <Button wide aria-disabled="true">
                   Continue to checkout
