@@ -29,6 +29,9 @@
   "devDependencies": {
     "@react-router/dev": "^8.5.4",
     "@types/bun": "^1.4.5",
+    "@types/compression": "^1.8.1",
+    "@types/express": "^5.0.6",
+    "@types/morgan": "^1.9.10",
     "@types/node": "^22",
     "@types/pg": "^8.23.1",
     "@types/react": "^19.3.0",
