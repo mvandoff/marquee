@@ -145,6 +145,6 @@ Every error has the same shape: `error`, a code to match on, `message`, a senten
 
 ## Film data and images
 
-The film details and the poster and backdrop images in `public/films` come from [The Movie Database (TMDB)](https://www.themoviedb.org). We use TMDB's images and film pages, not its API.
+The film details and the poster and backdrop images in `public/images/films` come from [The Movie Database (TMDB)](https://www.themoviedb.org). We use TMDB's images and film pages, not its API.
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.
