@@ -35,6 +35,11 @@ describe("POST /v1/bookings/:id/cancel", () => {
     expect(await activeSeats(MATINEE)).toEqual({});
   });
 
+  test("knows a booking by its id in capitals too, and answers with the id as the database has it", async () => {
+    const bookingId = await hold();
+    expect(await cancel(bookingId.toUpperCase())).toMatchObject({ status: 200, body: { bookingId, status: "Cancelled" } });
+  });
+
   test("asked again, answers the same: it is cancelled", async () => {
     const bookingId = await hold();
     await cancel(bookingId);

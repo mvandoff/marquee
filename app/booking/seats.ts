@@ -34,7 +34,6 @@ export function parseSeats(room: Room, value: string | null): string[] {
   return [...new Set(value.toUpperCase().split(","))].filter((id) => known.has(id));
 }
 
-/** What a booking's seat ids come to, checked against the room before anything is held. */
 /** Which of a showing's seats are free right now and which are taken. Each in the room's seat order. */
 export type SeatAvailability = {
   showing: Showing;
@@ -43,6 +42,7 @@ export type SeatAvailability = {
   taken: string[];
 };
 
+/** What a booking's seat ids come to, checked against the room before anything is held. */
 export type SeatChoice =
   | { ok: true; /** In the order they sit in the room. */ seats: string[] }
   /** No seat was asked for, or some of what was asked for is no seat of this room: `unknown` names those. */

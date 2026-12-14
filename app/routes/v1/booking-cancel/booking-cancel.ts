@@ -20,6 +20,6 @@ export function action({ params, request }: Route.ActionArgs) {
       return fail(409, "hold-expired", "The hold had already run out. Its seats are back on sale.");
     }
     // Cancelled now, or before: asked again, the answer is the same.
-    return json({ bookingId: params.id, showtimeId: result.showingId, status: "Cancelled", seats: result.seats });
+    return json({ bookingId: result.bookingId, showtimeId: result.showingId, status: "Cancelled", seats: result.seats });
   });
 }

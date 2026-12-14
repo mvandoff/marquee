@@ -139,6 +139,7 @@ Every error has the same shape: `error`, a code to match on, `message`, a senten
 | `404 Not Found` | No showing that can be booked or no booking has that id, or the API has nothing at the address (`not-found`). |
 | `405 Method Not Allowed` | The address doesn't take that method (`method-not-allowed`). `Allow` says which it does. |
 | `409 Conflict` | A seat is taken (`seats-taken`); the hold ran out (`hold-expired`) or was cancelled (`hold-cancelled`); the booking is already paid for (`already-confirmed`, with its `code`). |
+| `500 Internal Server Error` | Something went wrong on the server's side (`server-error`). Any address can answer with it. |
 
 ## Film data and images
 

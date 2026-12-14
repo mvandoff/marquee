@@ -307,7 +307,7 @@ export async function cancelHold(bookingId: string): Promise<Cancellation> {
   return transaction(async (tx) => {
     const booking = await lockBooking(bookingId, tx);
     if (!booking) return { state: "not-found" };
-    const found = { showingId: booking.showtime_id, seats: seatIdsOf(booking) };
+    const found = { bookingId: booking.id, showingId: booking.showtime_id, seats: seatIdsOf(booking) };
     const state = stateOf(booking);
     if (state === "confirmed") return { state, code: booking.code!, ...found };
     if (state !== "held") return { state: "ended", was: state, ...found };

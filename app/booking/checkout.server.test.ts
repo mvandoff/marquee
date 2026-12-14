@@ -914,7 +914,17 @@ describe("confirmBooking", () => {
 describe("cancelHold", () => {
   test("gives up a hold that stands, and says which showing and seats it was for", async () => {
     const held = await hold(["F8", "F7"]);
-    expect(await cancelHold(held.bookingId)).toEqual({ state: "cancelled", showingId: MATINEE, seats: ["F7", "F8"] });
+    expect(await cancelHold(held.bookingId)).toEqual({
+      state: "cancelled",
+      bookingId: held.bookingId,
+      showingId: MATINEE,
+      seats: ["F7", "F8"],
+    });
+  });
+
+  test("knows a booking by its id in capitals too, and answers with the id as the database has it", async () => {
+    const held = await hold(["F7"]);
+    expect(await cancelHold(held.bookingId.toUpperCase())).toMatchObject({ state: "cancelled", bookingId: held.bookingId });
   });
 
   test("marks the booking and each of its seats cancelled", async () => {
@@ -948,6 +958,7 @@ describe("cancelHold", () => {
     expect(await cancelHold(held.bookingId)).toEqual({
       state: "confirmed",
       code: paid.code,
+      bookingId: held.bookingId,
       showingId: MATINEE,
       seats: ["F7", "F8"],
     });
@@ -958,20 +969,27 @@ describe("cancelHold", () => {
     const held = await hold(["F7"]);
     await cancelHold(held.bookingId);
     const before = await everything();
-    expect(await cancelHold(held.bookingId)).toEqual({ state: "ended", was: "cancelled", showingId: MATINEE, seats: ["F7"] });
+    expect(await cancelHold(held.bookingId)).toEqual({
+      state: "ended",
+      was: "cancelled",
+      bookingId: held.bookingId,
+      showingId: MATINEE,
+      seats: ["F7"],
+    });
     expect(await everything()).toBe(before);
   });
 
   test("finds nothing to give up in a hold that has run out, marked expired or not", async () => {
     const held = await hold(["F7"]);
     await runOut(held.bookingId);
+    const expired = { state: "ended" as const, was: "expired" as const, bookingId: held.bookingId, showingId: MATINEE, seats: ["F7"] };
     const before = await everything();
-    expect(await cancelHold(held.bookingId)).toEqual({ state: "ended", was: "expired", showingId: MATINEE, seats: ["F7"] });
+    expect(await cancelHold(held.bookingId)).toEqual(expired);
     expect(await everything()).toBe(before);
 
     await hold(["A3"]);
     expect(await stored(held.bookingId)).toMatchObject({ booking: "Expired" });
-    expect(await cancelHold(held.bookingId)).toEqual({ state: "ended", was: "expired", showingId: MATINEE, seats: ["F7"] });
+    expect(await cancelHold(held.bookingId)).toEqual(expired);
   });
 
   test("knows no booking by an id none has, or by anything that isn't an id", async () => {

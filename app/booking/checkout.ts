@@ -104,14 +104,17 @@ export type Confirmation =
   | { state: "already-confirmed"; code: string }
   | { state: "not-found" };
 
-/** What giving up a hold comes to. A booking that was found says which showing and seats it was for. */
+/**
+ * What giving up a hold comes to. A booking that was found says its own id, as the database has
+ * it, and which showing and seats it was for.
+ */
 export type Cancellation =
   /** The seats are back on sale. */
-  | { state: "cancelled"; showingId: string; seats: string[] }
+  | { state: "cancelled"; bookingId: string; showingId: string; seats: string[] }
   /** There was no hold left to give up: it had run out, or been cancelled before. */
-  | { state: "ended"; was: "expired" | "cancelled"; showingId: string; seats: string[] }
+  | { state: "ended"; was: "expired" | "cancelled"; bookingId: string; showingId: string; seats: string[] }
   /** Paid for, so not a hold any more: it stays as it is. */
-  | { state: "confirmed"; code: string; showingId: string; seats: string[] }
+  | { state: "confirmed"; code: string; bookingId: string; showingId: string; seats: string[] }
   | { state: "not-found" };
 
 /** Whether a value can be a booking's id at all: a UUID, as the database makes them. */
