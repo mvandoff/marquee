@@ -2,7 +2,7 @@
 // collects, and what the booking service answers at each step.
 //
 // Types and plain functions, as much use in the browser as on the server. Nothing here imports
-// React Router. The service itself, which holds, confirms and releases, is checkout.server.ts.
+// React Router. The service itself, which holds, confirms and cancels, is checkout.server.ts.
 
 import { TODAY } from "~/data/calendar";
 import type { RoomSeat } from "~/data/rooms";
@@ -62,7 +62,7 @@ export type Checkout = { bookingId: string; order: Order } & (
    */
   | { state: "expired"; kept: string[]; taken: string[] }
   /** The customer gave the seats up. */
-  | { state: "released" }
+  | { state: "cancelled" }
   /** Paid for: `code` opens its ticket. */
   | { state: "confirmed"; code: string }
 );
@@ -99,17 +99,17 @@ export type Confirmation =
   /** The hold ran out first: nothing was sold. It says which showing and seats the hold was for. */
   | { state: "expired"; showingId: string; seats: string[] }
   /** The customer had given the seats up. */
-  | { state: "released"; showingId: string; seats: string[] }
+  | { state: "cancelled"; showingId: string; seats: string[] }
   /** It was paid for before: `code` is the ticket it already has. */
   | { state: "already-confirmed"; code: string }
   | { state: "not-found" };
 
 /** What giving up a hold comes to. A booking that was found says which showing and seats it was for. */
-export type Release =
+export type Cancellation =
   /** The seats are back on sale. */
-  | { state: "released"; showingId: string; seats: string[] }
-  /** There was no hold left to give up: it had run out, or been released before. */
-  | { state: "ended"; was: "expired" | "released"; showingId: string; seats: string[] }
+  | { state: "cancelled"; showingId: string; seats: string[] }
+  /** There was no hold left to give up: it had run out, or been cancelled before. */
+  | { state: "ended"; was: "expired" | "cancelled"; showingId: string; seats: string[] }
   /** Paid for, so not a hold any more: it stays as it is. */
   | { state: "confirmed"; code: string; showingId: string; seats: string[] }
   | { state: "not-found" };

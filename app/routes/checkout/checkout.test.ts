@@ -2,7 +2,7 @@
 
 import { beforeEach, describe, expect, test } from "bun:test";
 import type { HoldResult } from "~/booking/checkout";
-import { confirmBooking, createHold, releaseHold } from "~/booking/checkout.server";
+import { cancelHold, confirmBooking, createHold } from "~/booking/checkout.server";
 import { activeSeats, addShowtimes, count, endHoldIn, everything, PAYMENT, runOut, stored } from "~/booking/testing";
 import { getTicket } from "~/booking/tickets.server";
 import { emptyTestDatabase } from "../../../db/testing";
@@ -70,7 +70,7 @@ describe("opening checkout", () => {
 
   test("goes back to the picker, with its seats chosen, once the customer has given them up", async () => {
     const bookingId = await hold();
-    await releaseHold(bookingId);
+    await cancelHold(bookingId);
     expect(await open(bookingId)).toMatchObject({ status: 302, location: `${PICKER}?seats=F7,F8` });
   });
 
@@ -148,9 +148,9 @@ describe("paying", () => {
 
   test("goes back to the picker when the seats had been given up, in another tab", async () => {
     const bookingId = await hold();
-    await releaseHold(bookingId);
+    await cancelHold(bookingId);
     expect(await post(bookingId, card)).toMatchObject({ status: 302, location: `${PICKER}?seats=F7,F8` });
-    expect(await stored(bookingId)).toMatchObject({ booking: "Released", code: null });
+    expect(await stored(bookingId)).toMatchObject({ booking: "Cancelled", code: null });
   });
 
   test("is a 404 for a booking there isn't", async () => {
@@ -191,7 +191,7 @@ describe("holding the seats again", () => {
 
     const fresh = bookingOf(await post(old, again));
 
-    expect(await stored(old)).toMatchObject({ booking: "Released" });
+    expect(await stored(old)).toMatchObject({ booking: "Cancelled" });
     expect(await activeSeats(MATINEE)).toEqual({ F7: fresh, F8: fresh });
   });
 
@@ -216,14 +216,14 @@ describe("changing seats", () => {
     const answer = await post(bookingId, change);
 
     expect(answer).toMatchObject({ status: 302, location: `${PICKER}?seats=F7,F8` });
-    expect(await stored(bookingId)).toMatchObject({ booking: "Released", seats: { F7: "Released", F8: "Released" } });
+    expect(await stored(bookingId)).toMatchObject({ booking: "Cancelled", seats: { F7: "Cancelled", F8: "Cancelled" } });
     expect(await activeSeats(MATINEE)).toEqual({});
   });
 
   test("pressed again, or after the hold ran out, goes to the picker all the same", async () => {
-    const released = await hold();
-    await post(released, change);
-    expect(await post(released, change)).toMatchObject({ status: 302, location: `${PICKER}?seats=F7,F8` });
+    const cancelled = await hold();
+    await post(cancelled, change);
+    expect(await post(cancelled, change)).toMatchObject({ status: 302, location: `${PICKER}?seats=F7,F8` });
 
     const ranOut = await hold(["A3"]);
     await runOut(ranOut);

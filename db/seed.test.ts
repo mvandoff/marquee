@@ -97,7 +97,7 @@ describe("sold seats", () => {
     expect(rows.length).toBeLessThanOrEqual(fixture.length);
   });
 
-  test("nothing is held, expired or released: every seat row is a sale", async () => {
+  test("nothing is held, expired or cancelled: every seat row is a sale", async () => {
     expect(await count("showtime_seats WHERE status <> 'Confirmed'")).toBe(0);
     expect(await count("showtime_seats")).toBe(fixture.reduce((sum, showtime) => sum + expectedTaken(showtime).length, 0));
   });

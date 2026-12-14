@@ -3,7 +3,7 @@ import { data, Form, redirect, useNavigation, useRevalidator, type ShouldRevalid
 
 import type { Route } from "./+types/checkout";
 import { HOLD_ENDING_SECONDS, HOLD_SECONDS, shapeExpiry, type Payment, type PaymentErrors } from "~/booking/checkout";
-import { confirmBooking, getCheckout, holdAgain, releaseHold } from "~/booking/checkout.server";
+import { cancelHold, confirmBooking, getCheckout, holdAgain } from "~/booking/checkout.server";
 import { clockTime, list, money } from "~/booking/format";
 import { missingPage } from "~/booking/missing";
 import { afterHold } from "~/booking/own-hold";
@@ -33,7 +33,7 @@ export async function loader({ params }: Route.LoaderArgs) {
 
   if (checkout.state === "confirmed") throw redirect(ticketPath(checkout.code));
   // The customer gave the seats up: the picker has them chosen again, if they are still free.
-  if (checkout.state === "released") throw redirect(showingPath(showing.id, { seats: seats.map((seat) => seat.id) }));
+  if (checkout.state === "cancelled") throw redirect(showingPath(showing.id, { seats: seats.map((seat) => seat.id) }));
   // The hold ran out and someone else has some of the seats: the picker says which.
   if (checkout.state === "expired" && checkout.taken.length > 0) {
     throw redirect(showingPath(showing.id, { seats: checkout.kept, taken: checkout.taken }));
@@ -67,7 +67,7 @@ export async function action({ params, request }: Route.ActionArgs) {
   const intent = form.get("intent");
 
   if (intent === "change-seats") {
-    const result = await releaseHold(params.bookingId);
+    const result = await cancelHold(params.bookingId);
     if (result.state === "not-found") throw data(missingPage, { status: 404 });
     if (result.state === "confirmed") return redirect(ticketPath(result.code));
     // Given up now or ended before, the seats are for choosing again.
@@ -96,7 +96,7 @@ export async function action({ params, request }: Route.ActionArgs) {
     // The hold ran out before the payment arrived: nothing was sold, and nothing typed goes back out.
     case "expired":
       return data({ expired: true as const }, { status: 409 });
-    case "released":
+    case "cancelled":
       return redirect(showingPath(result.showingId, { seats: result.seats }));
     case "not-found":
       throw data(missingPage, { status: 404 });

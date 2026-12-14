@@ -106,7 +106,7 @@ describe("a customer who already holds seats at the showing", () => {
 
     const second = await post("F8,F9", cookiesFrom(first));
 
-    expect(await stored(bookingOf(first))).toMatchObject({ booking: "Released" });
+    expect(await stored(bookingOf(first))).toMatchObject({ booking: "Cancelled" });
     expect(await activeSeats(MATINEE)).toEqual({ F8: bookingOf(second), F9: bookingOf(second) });
     expect(second.cookies[0]).toStartWith(`hold-${MATINEE}=${bookingOf(second)};`);
   });

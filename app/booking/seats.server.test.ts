@@ -96,9 +96,9 @@ test("counts only a hold with time left, at this showing, as the customer's own"
   const ranOut = await claim(MATINEE, ["F7"], "Expired", -1);
   const other = await claim(MATINEE, ["F7"]);
   const elsewhere = await claim(LATER, ["G1"]);
-  const released = await claim(MATINEE, ["G2"], "Released");
+  const cancelled = await claim(MATINEE, ["G2"], "Cancelled");
 
-  for (const id of [ranOut, elsewhere, released, "nope", "3f2b8c1e-9a4d-4e7f-8b6a-1c2d3e4f5a6b", null]) {
+  for (const id of [ranOut, elsewhere, cancelled, "nope", "3f2b8c1e-9a4d-4e7f-8b6a-1c2d3e4f5a6b", null]) {
     expect(await getSeatPicker(MATINEE, none, id)).toMatchObject({ showing: { taken: ["F7"] }, picked: [] });
   }
   expect(await getSeatPicker(MATINEE, none, other)).toMatchObject({ showing: { taken: [] }, picked: ["F7"] });

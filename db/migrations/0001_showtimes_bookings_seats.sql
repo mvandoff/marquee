@@ -20,13 +20,13 @@ CREATE TABLE showtimes (
 );
 
 -- A booking starts as a hold on its seats while the customer pays. Paying confirms it; the hold
--- running out expires it; the customer leaving checkout releases it.
+-- running out expires it; the customer leaving checkout cancels it.
 CREATE TABLE bookings (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   showtime_id text NOT NULL REFERENCES showtimes (id),
   -- What the customer quotes at the door: 'MQ7F-3K92'. Given when the booking is confirmed.
   code        text UNIQUE,
-  status      text NOT NULL CHECK (status IN ('Held', 'Confirmed', 'Expired', 'Released')),
+  status      text NOT NULL CHECK (status IN ('Held', 'Confirmed', 'Expired', 'Cancelled')),
   held_until  timestamptz,
   name        text,
   email       text,
@@ -49,7 +49,7 @@ CREATE TABLE bookings (
 CREATE INDEX bookings_held ON bookings (showtime_id, held_until) WHERE status = 'Held';
 
 -- One row for each time a seat of a showing is claimed. A row that is Held or Confirmed has the
--- seat; one that is Expired or Released is the record of a hold that ended.
+-- seat; one that is Expired or Cancelled is the record of a hold that ended.
 CREATE TABLE showtime_seats (
   id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   showtime_id text NOT NULL REFERENCES showtimes (id),
@@ -57,7 +57,7 @@ CREATE TABLE showtime_seats (
   seat_id     text NOT NULL CHECK (seat_id ~ '^[A-Z][0-9]{1,2}$'),
   -- The booking the seat belongs to. None for a seat sold at the box office, before or beside online booking.
   booking_id  uuid,
-  status      text NOT NULL CHECK (status IN ('Held', 'Confirmed', 'Expired', 'Released')),
+  status      text NOT NULL CHECK (status IN ('Held', 'Confirmed', 'Expired', 'Cancelled')),
   held_until  timestamptz,
 
   -- A booking's seats are seats of the booking's own showing.

@@ -167,16 +167,16 @@ describe("with the fixture seeded", () => {
       expect(await taken()).not.toContain("A3");
     });
 
-    test("a seat whose hold expired or was released is free", async () => {
+    test("a seat whose hold expired or was cancelled is free", async () => {
       await claim(MATINEE, ["A3"], "Expired", -60);
-      await claim(MATINEE, ["A4"], "Released", 300);
+      await claim(MATINEE, ["A4"], "Cancelled", 300);
       expect(await taken()).not.toContain("A3");
       expect(await taken()).not.toContain("A4");
     });
 
     test("a seat held again after an earlier hold ended is taken once", async () => {
       await claim(MATINEE, ["A3"], "Expired", -60);
-      await claim(MATINEE, ["A3"], "Released", 300);
+      await claim(MATINEE, ["A3"], "Cancelled", 300);
       await claim(MATINEE, ["A3"], "Held", 300);
       expect((await taken()).filter((seat) => seat === "A3")).toEqual(["A3"]);
     });

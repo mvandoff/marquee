@@ -24,12 +24,12 @@ import {
   checkPayment,
   HOLD_SECONDS,
   isBookingId,
+  type Cancellation,
   type Checkout,
   type Confirmation,
   type HoldAgain,
   type HoldResult,
   type Payment,
-  type Release,
 } from "./checkout";
 import { chooseSeats, MAX_SEATS, seatsIn } from "./seats";
 import { withFree, withTaken } from "./showings";
@@ -77,7 +77,7 @@ export async function createHold(showingId: string, seatIds: string[], giveUp?: 
       [showingId],
     );
 
-    // The customer's own hold, kept to this transaction: paying for it or releasing it waits.
+    // The customer's own hold, kept to this transaction: paying for it or cancelling it waits.
     // Only a booking at this showing is theirs here, and nothing at another showing is locked,
     // so no one there is kept waiting and no two showings can wait on each other.
     const own = giveUp ? await lockBooking(giveUp, tx, showingId) : null;
@@ -93,8 +93,8 @@ export async function createHold(showingId: string, seatIds: string[], giveUp?: 
 
     // The old hold goes only now that the new one is certain. Bookings before seats, as everywhere.
     if (own && mine.length > 0) {
-      await tx.query("UPDATE bookings SET status = 'Released' WHERE id = $1", [own.id]);
-      await tx.query("UPDATE showtime_seats SET status = 'Released' WHERE booking_id = $1 AND status = 'Held'", [own.id]);
+      await tx.query("UPDATE bookings SET status = 'Cancelled' WHERE id = $1", [own.id]);
+      await tx.query("UPDATE showtime_seats SET status = 'Cancelled' WHERE booking_id = $1 AND status = 'Held'", [own.id]);
     }
 
     // The booking and its seats in one statement, with one end between them. Should this code
@@ -159,7 +159,7 @@ const BOOKING = `
 type BookingRow = {
   id: string;
   showtime_id: string;
-  status: "Held" | "Confirmed" | "Expired" | "Released";
+  status: "Held" | "Confirmed" | "Expired" | "Cancelled";
   code: string | null;
   held_until: Date | null;
   live: boolean | null;
@@ -172,7 +172,7 @@ type BookingRow = {
 /** How a booking stands. A hold that has run out is expired from that moment, marked so or not. */
 function stateOf(booking: BookingRow): Checkout["state"] {
   if (booking.status === "Held") return booking.live ? "held" : "expired";
-  return booking.status === "Confirmed" ? "confirmed" : booking.status === "Released" ? "released" : "expired";
+  return booking.status === "Confirmed" ? "confirmed" : booking.status === "Cancelled" ? "cancelled" : "expired";
 }
 
 /** A booking's seat ids, in the order they sit in the room. */
@@ -189,7 +189,7 @@ async function findBooking(id: string, db: Database = pool): Promise<BookingRow 
 
 /**
  * Reads a booking and keeps it to this transaction until it ends: whoever else would confirm,
- * release or expire it waits, and then sees what this transaction did. Given a showing, only a
+ * cancel or expire it waits, and then sees what this transaction did. Given a showing, only a
  * booking at that showing is read and locked: any other is null, and left as it is.
  */
 async function lockBooking(id: string, tx: Transaction, showingId?: string): Promise<BookingRow | null> {
@@ -213,7 +213,7 @@ export async function getCheckout(bookingId: string): Promise<Checkout | null> {
     return { ...found, state, heldUntil: booking.held_until!.toISOString(), secondsLeft: booking.seconds_left! };
   }
   if (state === "confirmed") return { ...found, state, code: booking.code! };
-  if (state === "released") return { ...found, state };
+  if (state === "cancelled") return { ...found, state };
   // A hold that has ended no longer counts in `showing.taken`: what is there is someone else's.
   const ids = seats.map((seat) => seat.id);
   const taken = ids.filter((seat) => showing.taken.includes(seat));
@@ -296,10 +296,10 @@ export async function confirmBooking(
 }
 
 /**
- * Gives up a hold, so its seats are back on sale at once. Only a hold with time left is released:
+ * Gives up a hold, so its seats are back on sale at once. Only a hold with time left is cancelled:
  * a booking that is paid for, or whose hold has already ended, stays as it is.
  */
-export async function releaseHold(bookingId: string): Promise<Release> {
+export async function cancelHold(bookingId: string): Promise<Cancellation> {
   return transaction(async (tx) => {
     const booking = await lockBooking(bookingId, tx);
     if (!booking) return { state: "not-found" };
@@ -308,8 +308,8 @@ export async function releaseHold(bookingId: string): Promise<Release> {
     if (state === "confirmed") return { state, code: booking.code!, ...found };
     if (state !== "held") return { state: "ended", was: state, ...found };
 
-    await tx.query("UPDATE bookings SET status = 'Released' WHERE id = $1", [booking.id]);
-    await tx.query("UPDATE showtime_seats SET status = 'Released' WHERE booking_id = $1 AND status = 'Held'", [booking.id]);
-    return { state: "released", ...found };
+    await tx.query("UPDATE bookings SET status = 'Cancelled' WHERE id = $1", [booking.id]);
+    await tx.query("UPDATE showtime_seats SET status = 'Cancelled' WHERE booking_id = $1 AND status = 'Held'", [booking.id]);
+    return { state: "cancelled", ...found };
   });
 }

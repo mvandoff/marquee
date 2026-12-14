@@ -91,22 +91,22 @@ describe("one seat of one showing", () => {
     expect(await claims("F7")).toEqual(["Expired", "Held"]);
   });
 
-  test("can be held again once the hold on it has been released", async () => {
+  test("can be held again once the hold on it has been cancelled", async () => {
     const first = await hold();
     await claim(first, "F7");
-    await setSeat(first, "Released");
+    await setSeat(first, "Cancelled");
     await claim(await hold(), "F7");
-    expect(await claims("F7")).toEqual(["Released", "Held"]);
+    expect(await claims("F7")).toEqual(["Cancelled", "Held"]);
   });
 
   test("keeps any number of past holds beside the one that stands", async () => {
-    for (const ending of ["Expired", "Released", "Expired"]) {
+    for (const ending of ["Expired", "Cancelled", "Expired"]) {
       const booking = await hold();
       await claim(booking, "F7");
       await setSeat(booking, ending);
     }
     await claim(await hold(), "F7", "Confirmed");
-    expect(await claims("F7")).toEqual(["Expired", "Released", "Expired", "Confirmed"]);
+    expect(await claims("F7")).toEqual(["Expired", "Cancelled", "Expired", "Confirmed"]);
   });
 
   test("cannot come back to life while someone else has it", async () => {

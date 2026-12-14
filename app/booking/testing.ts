@@ -58,7 +58,7 @@ export async function sellAtBoxOffice(showtime: string, seats: string[]): Promis
 export async function claim(
   showtime: string,
   seats: string[],
-  status: "Held" | "Expired" | "Released" = "Held",
+  status: "Held" | "Expired" | "Cancelled" = "Held",
   endsIn = 600,
 ): Promise<string> {
   const { rows } = await pool.query<{ id: string }>(
