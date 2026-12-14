@@ -1,0 +1,64 @@
+.showing-facts {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.showing-facts__poster {
+  inline-size: 100%;
+  block-size: auto;
+  border-radius: var(--radius-plate);
+  outline: var(--line-plan) solid var(--color-line);
+  outline-offset: -1px;
+  background: var(--color-sunk);
+}
+
+.showing-facts__film {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+}
+
+.showing-facts__title {
+  font-size: var(--text-title);
+}
+
+.showing-facts__details {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: var(--space-3);
+
+  div {
+    display: grid;
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    gap: var(--space-4);
+    align-items: baseline;
+  }
+
+  dt {
+    color: var(--color-quiet);
+    font-size: var(--text-ui);
+  }
+
+  dd {
+    font-weight: 600;
+  }
+}
+
+/* The time is the fact people check twice, so it leads, in the screen's voice. */
+.showing-facts__time {
+  display: block;
+  font-size: var(--text-title);
+  font-stretch: var(--width-screen);
+  font-weight: 620;
+  letter-spacing: -0.012em;
+  line-height: 1.25;
+}
+
+.showing-facts__aside {
+  display: block;
+  color: var(--color-quiet);
+  font-size: var(--text-ui);
+  font-weight: 400;
+}

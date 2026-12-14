@@ -1,0 +1,84 @@
+.house-plan {
+  flex: none;
+  overflow: visible;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Only shows when something lifts it: the room under the pointer. */
+.house-plan__floor {
+  stroke: none;
+}
+
+.house-plan__walls {
+  stroke: var(--color-seat-line);
+  stroke-width: 1px;
+}
+
+.house-plan__screen {
+  stroke: var(--color-text);
+}
+
+/* Taken: the mass. Taken seats side by side fuse into one bar, the heaviest thing in the room. */
+.house-plan__sold {
+  fill: var(--color-taken-mass);
+}
+
+/* Free: the faintest mark in the room, a point on the bare floor. */
+.house-plan__free {
+  fill: var(--color-free-point);
+}
+
+/* Yours: lit, fused along the row like the mass, and ringed a gap of floor away. */
+.house-plan__yours {
+  fill: var(--color-beam);
+}
+
+/* The floor a plan stands on: the house, unless it is drawn on something raised off the wall. */
+.house-plan__yours-ring {
+  fill: var(--house-plan-ground, var(--color-house));
+  stroke: var(--color-beam);
+  stroke-linecap: butt;
+  stroke-linejoin: miter;
+  filter: drop-shadow(0 0 calc(3px * var(--lights-down)) var(--color-beam-glow));
+}
+
+/*
+ * The customer's seats, picked out: everyone else's recede halfway to the floor, so the lit pair
+ * is the plan's one dark (or, with the lights down, bright) thing in either theme.
+ */
+.house-plan--picked .house-plan__sold {
+  fill: color-mix(in oklab, var(--color-taken-mass) 55%, var(--house-plan-ground, var(--color-house)));
+}
+
+/* Released: the ring stays to say where they were, in the walls' line; the seats inside are free points. */
+.house-plan--released {
+  .house-plan__yours-ring {
+    stroke: var(--color-seat-line);
+    filter: none;
+  }
+}
+
+/* The way in to the customer's seats: up the aisle from the door, dashed in the beam, as theirs. */
+.house-plan__way {
+  stroke: var(--color-beam);
+  stroke-linecap: butt;
+}
+
+/* The film's light on the front rows: thrown only with the lights down. */
+.house-plan__light {
+  opacity: var(--lights-down);
+}
+
+/*
+ * Seat by seat: everyone else's seats, taken or free, one quiet square each, the same all over the
+ * room, so it reads as an even grid that can be counted, and the customer's lit seats are its one event.
+ */
+.house-plan__seat {
+  --house-plan-seat-ground: var(--house-plan-ground, var(--color-house));
+  fill: light-dark(
+    color-mix(in oklab, var(--color-taken-mass) 32%, var(--house-plan-seat-ground)),
+    color-mix(in oklab, var(--color-taken-mass) 44%, var(--house-plan-seat-ground))
+  );
+}

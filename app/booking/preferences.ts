@@ -1,0 +1,43 @@
+// What the customer has chosen about the site itself, kept in two cookies: their cinema and
+// whether the house lights are up (light) or down (dark). Plain functions over the Cookie
+// header, with nothing from React Router.
+
+import { defaultCinema, findCinema, type Cinema } from "~/data/cinemas";
+
+export type Theme = "light" | "dark";
+
+export type Preferences = {
+  /** Undefined until the customer chooses: the page then follows the device's setting. */
+  theme: Theme | undefined;
+  cinema: Cinema;
+};
+
+const ONE_YEAR = 60 * 60 * 24 * 365;
+
+function readCookies(header: string | null): Map<string, string> {
+  const cookies = new Map<string, string>();
+  for (const pair of (header ?? "").split(";")) {
+    const at = pair.indexOf("=");
+    if (at > 0)
+      cookies.set(pair.slice(0, at).trim(), decodeURIComponent(pair.slice(at + 1).trim()));
+  }
+  return cookies;
+}
+
+export function isTheme(value: unknown): value is Theme {
+  return value === "light" || value === "dark";
+}
+
+export function readPreferences(cookieHeader: string | null): Preferences {
+  const cookies = readCookies(cookieHeader);
+  const theme = cookies.get("theme");
+  return {
+    theme: isTheme(theme) ? theme : undefined,
+    cinema: findCinema(cookies.get("cinema")) ?? defaultCinema,
+  };
+}
+
+/** A Set-Cookie value that keeps a preference for a year. */
+export function preferenceCookie(name: "theme" | "cinema", value: string): string {
+  return `${name}=${encodeURIComponent(value)}; Path=/; Max-Age=${ONE_YEAR}; SameSite=Lax`;
+}

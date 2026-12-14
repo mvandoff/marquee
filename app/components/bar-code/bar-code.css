@@ -1,0 +1,57 @@
+/*
+ * The bar code's plate: light in both themes, as the ground a printed code sits on, so the bars
+ * scan with the lights down too. Its sides are the quiet zone: at least ten narrow bars wide.
+ */
+.bar-code {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  min-inline-size: max-content;
+  margin: 0;
+  padding: var(--space-4) var(--space-6) var(--space-3);
+  border-radius: var(--radius-plate);
+  background: var(--color-code-ground);
+  /* Lights up, white on a near-white ticket: an edge a step firmer than a picture's holds it. */
+  box-shadow: inset 0 0 0 var(--line-plan) light-dark(rgb(41 18 38 / 0.4), rgb(242 234 240 / 0.1));
+  color: var(--color-code-ink);
+}
+
+.bar-code__bars {
+  fill: currentColor;
+}
+
+/* Written under the bars, as a printed code is, so it can be read out when a scanner fails. */
+.bar-code__code {
+  font-size: var(--text-lead);
+  font-weight: 640;
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.booking-code {
+  white-space: nowrap;
+}
+
+/*
+ * A zero with a slash through it, drawn the same way wherever a code is written: upright, the
+ * slash inside the counter at the letters' stroke weight, and a little air either side so a run
+ * of zeros never clumps.
+ */
+.booking-code__zero {
+  position: relative;
+  margin-inline: 0.05em;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset-block: 0.36em 0.27em;
+    inset-inline-start: 50%;
+    inline-size: 0.085em;
+    margin-inline-start: -0.0425em;
+    border-radius: 0.04em;
+    background: currentColor;
+    transform: rotate(32deg);
+  }
+}

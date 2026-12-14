@@ -1,0 +1,83 @@
+/*
+ * The room on the left, the order beside it. The page fills the first screen exactly, so the
+ * room, the order and the way on are all in view and the footer starts below the fold.
+ */
+.showing {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(18rem, 24vw, 21rem);
+  gap: var(--space-8);
+  min-block-size: calc(100dvh - var(--header));
+  padding-block: var(--space-2);
+}
+
+.showing__room {
+  container-type: inline-size;
+  min-inline-size: 0;
+}
+
+/*
+ * The heading, or the notice that a seat has gone: the same height either way, so the room never
+ * moves. The notice fills it but for 32px of air above the screen, clear of its glow; the
+ * heading, shallower, stands a little lower in it, so its line is about as far from the screen.
+ */
+.showing__lead {
+  block-size: 8.125rem;
+  margin-block-start: var(--space-2);
+}
+
+/* In a narrower window the notice's words take a third line, and the room is smaller to make way. */
+@container (width < 52rem) {
+  .showing__lead {
+    block-size: 9.5rem;
+  }
+}
+
+.showing__title {
+  padding-block-start: var(--space-3);
+  font-size: var(--text-page);
+  font-weight: 640;
+  letter-spacing: -0.022em;
+}
+
+.showing__availability {
+  margin-block-start: var(--space-1);
+  color: var(--color-quiet);
+}
+
+/* Only a few left: the count leads in weight, what the places are follows plainly, all in the exit colour. */
+.showing__availability[data-status="few"] {
+  color: var(--color-exit);
+
+  strong {
+    font-weight: 640;
+  }
+}
+
+/* "Open": the count is the whole line and stays quiet. */
+.showing__availability[data-status="open"] strong {
+  font-weight: inherit;
+}
+
+/* Said where the eye is when a ninth seat is pressed: worth knowing, not urgent. */
+.showing__availability[data-status="limit"] {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+/* Clear of the doors' labels, so the key reads as the room's legend and not part of it. */
+.showing__legend {
+  margin-block-start: var(--space-3);
+}
+
+/* The order is across a wall from the room: one hairline, the height of the page. */
+.showing__side {
+  padding-inline-start: var(--space-8);
+  border-inline-start: var(--line-plan) solid var(--color-line);
+}
+
+/* It stays beside the room if the page scrolls. */
+.showing__order {
+  position: sticky;
+  inset-block-start: var(--space-6);
+  padding-block-start: var(--space-2);
+}

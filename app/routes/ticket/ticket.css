@@ -1,0 +1,507 @@
+/*
+ * The ticket: the moment the booking is made, and what the customer opens again at the door. One
+ * object on the wall, a plate with a stub torn along a line, and nothing else lit around it.
+ */
+/* The page is the container the ticket's layout answers to: a container query cannot change the container. */
+.ticket {
+  container-type: inline-size;
+  min-block-size: calc(100dvh - var(--header));
+  padding-block: var(--space-2) var(--space-12);
+}
+
+/* Whole pixels down to the ticket, so the bar code's ends fall on pixels too. */
+.ticket__back {
+  block-size: 1.5rem;
+}
+
+/*
+ * "Your seats are booked", where the seat picker has "Choose your seats" under the same back link,
+ * so the lead holds still through the flow; and the one quiet thing to do with the ticket, print
+ * it, its words on the lead line's baseline. A whole number of pixels deep, so the ticket starts on one.
+ */
+.ticket__lead {
+  block-size: 5.25rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+  align-items: last baseline;
+  gap: var(--space-8);
+  margin-block: var(--space-2) var(--space-8);
+}
+
+.ticket__title {
+  padding-block-start: var(--space-3);
+  font-size: var(--text-page);
+  font-weight: 640;
+  letter-spacing: -0.022em;
+}
+
+.ticket__intro {
+  margin-block-start: var(--space-1);
+  color: var(--color-quiet);
+}
+
+/*
+ * The ticket itself: a plate raised off the wall, the facts on the left and the stub on the right,
+ * where the order stood on the seat picker and at checkout, beyond a dashed tear line.
+ */
+.ticket__ticket {
+  /* Two columns the facts keep on every ticket, so nothing moves between one and the next. */
+  --ticket-figure-column: 7.25rem;
+  /* The film's screen and its room: as wide as the large room drawn at 18px a seat. */
+  --ticket-picture: 24.25rem;
+  /* A plan drawn on the ticket stands on the ticket, not the wall. */
+  --house-plan-ground: var(--color-raised);
+  /* Label to value, everywhere on the ticket: from a label's baseline to its value's top. */
+  --ticket-label-gap: var(--space-2);
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 27rem;
+  grid-template-rows: auto 1fr;
+  /* Lights up, a firmer edge and a faint shadow lift the ticket off the wall as one object. */
+  border: var(--line-plan) solid light-dark(#c9bac6, var(--color-line));
+  border-radius: var(--radius-plate);
+  background: var(--color-raised);
+  box-shadow: 0 0.125rem 0.5rem light-dark(rgb(41 18 38 / 0.06), transparent);
+}
+
+/*
+ * Both parts share the ticket's two rows, so the stub's seats start level with the screen, row
+ * and seats beside them, and both end on the ticket's foot.
+ */
+.ticket__main,
+.ticket__stub {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  row-gap: var(--space-6);
+  padding: var(--space-8);
+}
+
+/* The facts down the left; the film's screen over its room on the right, the height of both rows. */
+.ticket__main {
+  grid-template-columns: minmax(0, 1fr) var(--ticket-picture);
+  column-gap: var(--space-8);
+}
+
+/* The film, then when and where, standing on the hairline that runs across both parts. */
+.ticket__head {
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  padding-block-end: var(--space-6);
+  border-block-end: var(--line-plan) solid var(--color-line);
+}
+
+/* Its cap height trimmed, so the title, the screen and the code plate hang from one top line. */
+.ticket__film-title {
+  text-box: trim-start cap alphabetic;
+  font-size: var(--text-headline);
+  font-weight: 640;
+  letter-spacing: -0.018em;
+}
+
+.ticket__head .film-facts {
+  margin-block: var(--space-2) var(--space-6);
+}
+
+/* When and where stand on the hairline, so "Ends about" shares its line with who booked it. */
+.ticket__head .ticket__fields {
+  align-self: end;
+}
+
+/*
+ * Fields as a ticket prints them: a quiet label over each value, on two fixed columns and the
+ * rest, so When over Screen and Row, and Where over the seats, stand in the same places on every
+ * ticket. Labels and the values under them are trimmed to their ink (cap height to baseline), so
+ * the one gap between them is the distance seen, whatever the value's size.
+ */
+.ticket__fields {
+  display: grid;
+  grid-template-columns: var(--ticket-figure-column) var(--ticket-figure-column) minmax(0, 1fr);
+
+  div {
+    display: grid;
+    align-content: start;
+    gap: var(--ticket-label-gap);
+  }
+
+  dt {
+    color: var(--color-quiet);
+    font-size: var(--text-small);
+    line-height: 1;
+    text-box: trim-both cap alphabetic;
+  }
+}
+
+.ticket__when {
+  grid-column: span 2;
+}
+
+.ticket__when dd,
+.ticket__where dd {
+  display: grid;
+  align-content: start;
+}
+
+/*
+ * The figures: what is printed large, in the plate's voice, as over a door and on a row's end.
+ * The time is one of them: it is what a customer leaves the house by. Trimmed to their ink, so a
+ * figure is exactly as tall as the seats beside it.
+ */
+.ticket__figure {
+  font-size: 4rem;
+  font-stretch: var(--width-plate);
+  font-weight: 700;
+  font-variant-numeric: lining-nums;
+  line-height: 1;
+  white-space: nowrap;
+  text-box: trim-both cap alphabetic;
+}
+
+/* A long time ("10:30 am") a size down, so it keeps its gutter before "Where". */
+.ticket__figure[data-long] {
+  font-size: 3.5rem;
+}
+
+.ticket__day,
+.ticket__cinema {
+  font-size: var(--text-title);
+  font-stretch: var(--width-plate);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+/*
+ * The day a line under the time, far enough down that no descender of the time meets an ascender
+ * of the day; the cinema's name and town fill the time's height beside it.
+ */
+.ticket__day {
+  margin-block-start: var(--space-3);
+}
+
+.ticket__cinema:first-child {
+  text-box: trim-start cap alphabetic;
+}
+
+.ticket__ends {
+  color: var(--color-quiet);
+  font-size: var(--text-ui);
+}
+
+/* Inside: the door's facts at the top, the way to the seats on the ticket's foot. */
+.ticket__find {
+  display: grid;
+  align-content: space-between;
+  gap: var(--space-6);
+}
+
+/*
+ * The customer's seats as the plan draws them once they are theirs, each face as tall as the
+ * figures' ink, so Screen, Row and the seats share one top and one foot.
+ */
+.ticket__seats {
+  /* A face 0.82 of its pitch: 46.7px, the figures' cap height at 4rem (46.8px). */
+  --pitch: 3.5625rem;
+
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+}
+
+.ticket__faces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.ticket__seat {
+  display: block;
+
+  /* Every number at the face's middle, the sign or the mark in its corner without moving it. */
+  .seat-map__cushion[data-kind][data-state] {
+    padding: 0;
+    font-size: calc(var(--pitch) * 0.46);
+  }
+
+  /*
+   * A marked place's number steps down and left, clear of the mark in its corner, as the seat
+   * picker steps a companion seat's: the same step on both kinds, so their numbers share a baseline.
+   */
+  .seat-map__cushion:is([data-kind="wheelchair"], [data-kind="companion"])[data-state] {
+    padding-block-start: calc(var(--pitch) * 0.12);
+    padding-inline-end: calc(var(--pitch) * 0.14);
+  }
+
+  /* A wheelchair space has no back: its number sits as high as on a seat with one. */
+  .seat-map__cushion[data-kind="wheelchair"][data-state] {
+    padding-block-end: calc(var(--pitch) * 0.11 - var(--line-seat));
+  }
+
+  /* The sign a size larger than the plan draws it, at the numbers' weight, so it reads at 1x beside the companion's dot. */
+  .seat-map__cushion[data-numbered] .seat-map__wheelchair {
+    inset-block-start: calc(var(--pitch) * 0.03);
+    inset-inline-end: calc(var(--pitch) * 0.03);
+    inline-size: calc(var(--pitch) * 0.3);
+    block-size: calc(var(--pitch) * 0.3);
+    stroke-width: 2.6;
+
+    circle {
+      r: 2;
+    }
+  }
+}
+
+/* The door's facts, and under them, when some places aren't plain seats, what they are, on one line. */
+.ticket__door {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.ticket__kinds {
+  color: var(--color-quiet);
+  font-size: var(--text-small);
+  line-height: 1.25;
+}
+
+.ticket__way {
+  display: grid;
+  gap: var(--space-2);
+  max-inline-size: 22rem;
+}
+
+/* A heading at the stub's "Your seats" level, in the same voice and size. */
+.ticket__door-word {
+  font-size: var(--text-lead);
+  line-height: 1.25;
+}
+
+.ticket__directions {
+  color: var(--color-quiet);
+  font-size: var(--text-body);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+/* The film's screen and its room as one picture, standing on the ticket's foot. */
+.ticket__picture {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: grid;
+  align-content: start;
+}
+
+.ticket__room {
+  display: grid;
+  justify-items: start;
+  margin: 0;
+}
+
+/*
+ * The film's screen hung on the room's front wall, its foot on the wall's line, so the side walls
+ * run on from its corners. The plan's own drawn screen gives way to it.
+ */
+.ticket__screen {
+  margin-block-end: -1px;
+}
+
+/* The film's glow spreads round its screen but not down over the room: the plan throws its light. */
+.ticket__screen .lit-screen__glow {
+  inset-block-end: 0;
+}
+
+.ticket__plan {
+  position: relative;
+  display: grid;
+  justify-items: start;
+}
+
+/*
+ * The screen's number just under it, inside the front wall, small, as the seat picker labels its
+ * screen, and in the text colour as there, since lights down the film's light falls behind it.
+ */
+.ticket__screen-label {
+  position: absolute;
+  inset-block-start: calc(var(--unit) * 0.45);
+  inset-inline: 0;
+  color: var(--color-text);
+  font-size: var(--text-plate);
+  line-height: 1;
+  text-align: center;
+}
+
+/* Under the door the way comes in by, below the end of the dashed line. */
+.ticket__room-door {
+  justify-self: start;
+  margin-block-start: calc(var(--unit) * 0.6 + var(--space-1));
+  translate: calc(var(--door-x) - 50%);
+  color: var(--color-text);
+  font-size: var(--text-small);
+  font-weight: 560;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+/* The stub, beyond the tear line: the code the door scans, then the seats and what was paid. */
+.ticket__stub {
+  align-items: start;
+  background-image: linear-gradient(var(--color-seat-line) 50%, transparent 0);
+  background-position: left top;
+  background-repeat: repeat-y;
+  background-size: var(--line-plan) 0.5rem;
+}
+
+/*
+ * On the film's hairline, carried on across the tear: the code at the top with what it is for
+ * under it, and who booked it and when standing on the hairline, on the line "Ends about" stands on.
+ */
+.ticket__code {
+  display: grid;
+  align-content: space-between;
+  gap: var(--space-3);
+  align-self: stretch;
+  padding-block-end: var(--space-6);
+  border-block-end: var(--line-plan) solid var(--color-line);
+}
+
+.ticket__scan {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.ticket__show {
+  font-size: var(--text-small);
+  font-weight: 560;
+  line-height: 1.25;
+}
+
+/* The seats from the top of the row, what was paid on the ticket's foot. */
+.ticket__paid {
+  display: grid;
+  align-self: stretch;
+
+  .booking-order {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+
+  /* A receipt's lines, closed up as the order closes them for a party: nothing on them to press. */
+  .booking-order__seat {
+    min-block-size: 2.25rem;
+  }
+
+  .booking-order > .booking-order__part:last-child {
+    margin-block-start: auto;
+  }
+
+  /* What was paid matters least at the door: at the title's size, not the film's. */
+  .booking-order__total strong {
+    font-size: var(--text-title);
+  }
+
+  /* The card that paid belongs to "Paid": close under it. Its baseline is the ticket's foot line. */
+  .booking-order__total + .booking-order__note {
+    margin-block-start: calc(var(--space-1) - var(--space-3));
+    text-box: trim-end cap alphabetic;
+  }
+}
+
+/*
+ * Who booked it and when, and who to ask if plans change: the box office can look any booking up.
+ * Two things, a little apart.
+ */
+.ticket__booked {
+  color: var(--color-quiet);
+  font-size: var(--text-small);
+  line-height: 1.4;
+  text-wrap: pretty;
+
+  p + p {
+    margin-block-start: calc(var(--space-1) * 1.5);
+  }
+}
+
+.ticket__room--narrow {
+  display: none;
+}
+
+/*
+ * In a narrower window, and on paper, the stub keeps the width its bar code needs and goes under
+ * the facts instead, torn along a line across: the code on the left, what was paid beside it.
+ */
+@container (width < 78rem) {
+  .ticket__ticket {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+  }
+
+  .ticket__main,
+  .ticket__stub {
+    grid-row: auto;
+  }
+
+  .ticket__main {
+    grid-template-rows: auto 1fr;
+  }
+
+  .ticket__stub {
+    grid-template-rows: none;
+    grid-template-columns: 23rem minmax(0, 1fr);
+    column-gap: var(--space-8);
+    background-image: linear-gradient(90deg, var(--color-seat-line) 50%, transparent 0);
+    background-repeat: repeat-x;
+    background-size: 0.5rem var(--line-plan);
+  }
+
+  .ticket__code {
+    align-content: start;
+    padding: 0;
+    border: 0;
+  }
+
+  /* No foot to stand on beside the code: what was paid follows the seats. */
+  .ticket__paid .booking-order > .booking-order__part:last-child {
+    margin-block-start: 0;
+  }
+}
+
+/* On paper: the ticket alone, in black on white, its lit seats and bar code printed solid. */
+@media print {
+  .ticket {
+    min-block-size: 0;
+    padding: 0;
+  }
+
+  .ticket__back,
+  .ticket__lead {
+    display: none;
+  }
+
+  /* A page is narrower than a window: the screen and the room are drawn smaller beside the facts. */
+  .ticket__ticket {
+    --ticket-picture: 16.25rem;
+
+    border-color: #000000;
+    break-inside: avoid;
+    print-color-adjust: exact;
+  }
+
+  .ticket__room {
+    display: none;
+  }
+
+  .ticket__room--narrow {
+    display: grid;
+  }
+}
+
+/*
+ * Lines that stand on a shared line end on their baseline, whatever their size, so "Ends about"
+ * and who booked it share one baseline, and the directions, "Way in" and the box office another.
+ */
+.ticket__ends,
+.ticket__booked,
+.ticket__directions,
+.ticket__room-door {
+  text-box: trim-end cap alphabetic;
+}

@@ -1,0 +1,37 @@
+.site-footer {
+  /* On the page's two columns: the credit starts where the right-hand films do. */
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-12);
+  inline-size: 100%;
+  max-inline-size: calc(var(--page) + 2 * var(--gutter));
+  margin-block-start: auto;
+  margin-inline: auto;
+  padding: var(--space-12) var(--gutter) var(--space-6);
+  color: var(--color-quiet);
+  font-size: var(--text-small);
+
+  /* The page above ends on a hairline across both columns, as every section of it does. */
+  &::before {
+    grid-column: 1 / -1;
+    border-block-start: var(--line-plan) solid var(--color-line);
+    content: "";
+  }
+
+  p {
+    max-inline-size: 38rem;
+    padding-block-start: var(--space-4);
+  }
+
+  a {
+    text-decoration-thickness: 0.07em;
+    text-underline-offset: 0.2em;
+  }
+}
+
+/* On paper, the page's work alone. */
+@media print {
+  .site-footer {
+    display: none;
+  }
+}

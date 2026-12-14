@@ -1,0 +1,191 @@
+/* Nothing in the header is boxed: the mark, the name, and two controls set as words on the wall. */
+.site-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  inline-size: 100%;
+  max-inline-size: calc(var(--page) + 2 * var(--gutter));
+  block-size: var(--header);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.site-header__home {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-inline-end: auto;
+  padding-block: var(--space-1);
+  text-decoration: none;
+}
+
+.site-header__mark {
+  flex: none;
+}
+
+.site-header__mark-screen {
+  fill: none;
+  stroke: var(--color-text);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+.site-header__mark-seat {
+  fill: var(--color-seat-line);
+}
+
+.site-header__mark-lit {
+  fill: var(--color-beam);
+  filter: drop-shadow(0 0 calc(3px * var(--lights-down)) var(--color-beam-glow));
+}
+
+.site-header__name {
+  font-stretch: var(--width-screen);
+  font-weight: 680;
+  font-size: var(--text-lead);
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+}
+
+.site-header__cinema {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.site-header__cinema-label {
+  color: var(--color-quiet);
+  font-size: var(--text-ui);
+  white-space: nowrap;
+}
+
+/* On a page that belongs to one showing, the cinema is said, not offered: the same words, no line. */
+.site-header__cinema-fixed {
+  padding-block: var(--space-1);
+  border-block-end: var(--line-seat) solid transparent;
+  font-size: var(--text-ui);
+  font-weight: 620;
+  white-space: nowrap;
+}
+
+/* The cinema is a word you can change: its own weight, a chevron, and the line a control stands on. */
+.site-header__cinema-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+
+  select {
+    appearance: none;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    padding: var(--space-1) 1.375rem var(--space-1) 0;
+    border: 0;
+    border-block-end: var(--line-seat) solid var(--color-seat-line);
+    border-radius: 0;
+    background: none;
+    font-size: var(--text-ui);
+    font-weight: 620;
+    text-overflow: ellipsis;
+    /* As wide as the cinema it names, where the browser can size a select by its value. */
+    field-sizing: content;
+    cursor: pointer;
+  }
+
+  select:hover {
+    border-block-end-color: var(--color-text);
+  }
+}
+
+.site-header__chevron {
+  position: absolute;
+  inset-inline-end: 0.125rem;
+  pointer-events: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.site-header__cinema-go,
+.site-header__light {
+  padding: var(--space-1) 0;
+  border: 0;
+  border-block-end: var(--line-seat) solid var(--color-seat-line);
+  background: none;
+  font-size: var(--text-ui);
+  font-weight: 620;
+  cursor: pointer;
+}
+
+/*
+ * The two switches stand in one place, each as wide as the longer of their labels. The one for
+ * the theme already on is out of sight but keeps its room, so the control is the same size in
+ * both themes and nothing in the header moves when the lights change.
+ */
+.site-header__lights {
+  display: grid;
+  flex: none;
+}
+
+.site-header__light {
+  grid-area: 1 / 1;
+  display: flex;
+  visibility: hidden;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+
+  svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+
+.site-header__lamp {
+  fill: currentColor;
+}
+
+.site-header__cinema-go:hover,
+.site-header__light:hover {
+  border-block-end-color: var(--color-text);
+}
+
+/* Only the way out of the current theme is offered: lights up in the dark, lights down in the light. */
+.site-header__light--down {
+  visibility: visible;
+}
+
+:root[data-theme="dark"] {
+  .site-header__light--down {
+    visibility: hidden;
+  }
+
+  .site-header__light--up {
+    visibility: visible;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    .site-header__light--down {
+      visibility: hidden;
+    }
+
+    .site-header__light--up {
+      visibility: visible;
+    }
+  }
+}
+
+/* On paper, the page's work alone. */
+@media print {
+  .site-header {
+    display: none;
+  }
+}

@@ -1,0 +1,71 @@
+/*
+ * What you press is a lit sign: square-cut, the beam's colour, throwing a little of its light
+ * into a dark room. One on a page.
+ */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-block-size: 3rem;
+  padding: 0 var(--space-6);
+  border: 0;
+  border-radius: var(--radius-plate);
+  background: var(--color-beam);
+  color: var(--color-on-beam);
+  font-weight: 640;
+  font-size: var(--text-body);
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: var(--light-thrown);
+}
+
+.button:hover {
+  background: color-mix(in oklab, var(--color-beam) 88%, var(--color-on-beam));
+}
+
+.button:focus-visible {
+  outline-offset: 2px;
+}
+
+/* The quieter one beside it: an outline, like a seat nobody has taken. */
+.button--plain {
+  background: none;
+  color: var(--color-text);
+  box-shadow: inset 0 0 0 var(--line-seat) var(--color-seat-line);
+  font-weight: 580;
+}
+
+.button--plain:hover {
+  background: var(--color-raised);
+  box-shadow: inset 0 0 0 var(--line-seat) var(--color-text);
+}
+
+/* Beside other words, where a full-height sign would shout. */
+.button--small {
+  min-block-size: 2rem;
+  padding-inline: var(--space-4);
+  font-size: var(--text-ui);
+}
+
+.button--wide {
+  inline-size: 100%;
+}
+
+/* Not yet: an outline in the hairline, empty, so it can never pass for a button that is on. */
+.button[aria-disabled="true"] {
+  background: none;
+  color: var(--color-quiet);
+  box-shadow: inset 0 0 0 var(--line-plan) var(--color-line);
+  cursor: default;
+}
+
+/* Not any more: there is nothing to press it for. */
+.button:disabled:not([aria-busy="true"]) {
+  background: var(--color-taken);
+  color: var(--color-quiet);
+  box-shadow: none;
+  cursor: default;
+}

@@ -1,0 +1,244 @@
+/* The home page starts a little nearer the header than the others, so opening night's two screens and every showing on them fit the first screenful. */
+.home {
+  /* A film's words under a poster: a title line, the facts and three lines of synopsis. */
+  --film-words: calc(var(--text-title) * 1.1 + 2 * var(--space-2) + 4 * var(--text-ui) * 1.5);
+  /* What a seat costs, said once under a film's showtimes. */
+  --film-price: calc(var(--space-2) + var(--text-small) * 1.5);
+  /*
+   * One poster width for the bill and the films opening later: sized, whole at 2:3, to a bill
+   * row's height (its words, a 16px gap, one row of showtimes kept as deep as the bill's largest
+   * room, --bill-floor, set by the page, and the price under them).
+   */
+  --bill-poster: calc(
+    (var(--film-words) + var(--space-4) + var(--showtimes-head) + var(--bill-floor, 65px) + var(--film-price)) * 2 / 3
+  );
+
+  padding-block-start: var(--space-2);
+}
+
+/*
+ * The page's head, set on two lines that run across it: the day's baseline is level with the foot
+ * of the week's seats, and the line under the day shares its baseline with the words of the week's
+ * sign. The two stand on one foot: the sign's words are set on a line of body text, as the line
+ * under the day is, and the sign's drop (--day-picker-drop) is what puts the seats' foot on the
+ * day's baseline.
+ */
+.home__top {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-8);
+  margin-block-end: var(--space-8);
+}
+
+/* A week with nothing new keeps a sign's depth under its seats, so the head is the same every week. */
+.home__top .day-picker__note {
+  min-block-size: var(--day-picker-sign);
+}
+
+.home__day {
+  font-size: var(--text-display);
+  font-weight: 640;
+  line-height: 1;
+  letter-spacing: -0.022em;
+  white-space: nowrap;
+}
+
+/* One line on every day, as wide as the room beside the week allows. */
+.home__brief {
+  max-inline-size: 52.5rem;
+  margin-block-start: var(--space-2);
+  color: var(--color-quiet);
+  text-wrap: pretty;
+}
+
+/* The day's two biggest films, each on a screen of its own. */
+.home__headliners {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--space-12);
+}
+
+/*
+ * Screen, words and showtimes each sit on a row of the grid's own, so the two films' screens
+ * and showtimes line up whatever the length of a title or synopsis. The words hang from their
+ * screen, so a title is always just under its own picture.
+ */
+.home__headliner {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  row-gap: 0;
+}
+
+/*
+ * The words under each screen are written to end level with the other film's: a one-line title
+ * carries three lines of synopsis, a two-line title two. A title line is a little taller than a
+ * synopsis line, so the few pixels left over are shared out between the words' own gaps, and the
+ * gap above the showtimes is the same under both screens.
+ */
+.home__headliner-words {
+  display: grid;
+  align-content: space-between;
+  gap: var(--space-2);
+  margin-block-start: var(--space-4);
+}
+
+.home__headliner-title {
+  font-size: var(--text-headline);
+}
+
+.home__headliner-times {
+  margin-block-start: var(--space-6);
+}
+
+/* Above the screen's glow, which would otherwise wash over the words. */
+.home__headliner > :not(.lit-screen) {
+  position: relative;
+  z-index: 1;
+}
+
+.home__film-words {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+}
+
+.home__headliner-title a,
+.home__film-title a {
+  text-decoration: none;
+}
+
+.home__headliner-title a:hover,
+.home__film-title a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 0.07em;
+  text-underline-offset: 0.18em;
+}
+
+.home__synopsis {
+  max-inline-size: var(--measure);
+  color: var(--color-quiet);
+  font-size: var(--text-ui);
+  text-wrap: pretty;
+}
+
+/* A section's heading, a step above the films in it, stands on one hairline the width of the page. */
+.home__section {
+  padding-block-end: var(--space-4);
+  border-block-end: var(--line-plan) solid var(--color-line);
+  font-size: var(--text-headline);
+}
+
+.home__bill {
+  margin-block-start: var(--space-16);
+}
+
+/*
+ * The rest of the bill keeps the two columns the screens set up. A bill row is built to one
+ * height: a title line, the facts and three lines of synopsis (or two title lines and two of
+ * synopsis), a small gap, and one row of showtimes, whose height comes from the page's largest
+ * room. The poster is sized, whole at 2:3, to exactly that height, so in every row the words
+ * start at the poster's top and the showtimes stand on its foot. The synopses in
+ * app/data/films.ts are written to fit three lines at 1440 px. Narrower, the words take more
+ * lines and the row grows below the poster, but nothing overlaps.
+ */
+.home__bill-films {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--space-12);
+}
+
+/* Words and showtimes sit on the bill's own rows, so the two films side by side line up. */
+.home__film {
+  display: grid;
+  grid-row: span 2;
+  grid-template-columns: var(--bill-poster) minmax(0, 1fr);
+  grid-template-rows: subgrid;
+  gap: var(--space-4) var(--space-6);
+  align-items: start;
+  padding-block: var(--space-6);
+}
+
+/* Between one row of films and the next, a hairline under each column. */
+.home__film:nth-child(n + 3) {
+  border-block-start: var(--line-plan) solid var(--color-line);
+}
+
+.home__film-times {
+  grid-column: 2;
+  align-self: end;
+}
+
+.home__film .home__poster {
+  grid-row: span 2;
+}
+
+/* A hairline just inside every poster, so a pale one keeps its edge against the wall. */
+.home__poster img {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  border-radius: var(--radius-plate);
+  outline: var(--line-plan) solid var(--color-picture-edge);
+  outline-offset: -1px;
+  background: var(--color-sunk);
+}
+
+/* Tied to the rooms above it: what to do when the time you wanted is sold out. */
+/* Under the showtimes it prices, quiet and small: one line for all of a film's showings. */
+.home__price {
+  margin-block-start: var(--space-2);
+  color: var(--color-quiet);
+  font-size: var(--text-small);
+}
+
+.home__next-day {
+  margin-block-start: var(--space-1);
+  color: var(--color-quiet);
+  font-size: var(--text-ui);
+}
+
+/* Drawn as the opening films' way to their day is: a link in the text's colour. */
+.home__next-day .text-link {
+  color: var(--color-text);
+}
+
+/* Leading close to the synopsis's, so a two-line title takes the room of a title line and a synopsis line. */
+.home__film-title {
+  font-size: var(--text-title);
+  line-height: 1.1;
+}
+
+.home__opening {
+  margin-block-start: var(--space-12);
+}
+
+/*
+ * A film opening on a later day has the bill's poster, so the words keep one edge down the page.
+ * It has no showtimes here, only its words, the counts and the way to its day, all hanging from
+ * the poster's top; the poster runs on below them.
+ */
+.home__opening-films {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-6) var(--space-12);
+  padding-block-start: var(--space-6);
+}
+
+.home__opening-film {
+  display: grid;
+  grid-template-columns: var(--bill-poster) minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+
+/* What is already true of the opening day, in counts. */
+.home__opening-count {
+  margin-block-start: var(--space-1);
+  font-size: var(--text-ui);
+}
+
+.home__opening-link {
+  font-size: var(--text-ui);
+}

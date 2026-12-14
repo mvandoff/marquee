@@ -1,0 +1,316 @@
+/*
+ * A film's page, on Now showing's two equal columns, 48px apart: the title with the film's week
+ * as a row of seats beside it, then the film's words beside its screen, then the week, a day to a
+ * column, so the right-hand day's times hang under the screen as they do on Now showing, and the
+ * footer's columns start on the same edges.
+ */
+.film {
+  --film-columns: repeat(2, minmax(0, 1fr));
+
+  /* As on Now showing, so the week of seats stands at the same height on both pages. */
+  padding-block-start: var(--space-2);
+}
+
+/*
+ * The title, and beside it the film's week as seven seats, where Now showing sets the day and
+ * its seats. The seats hang from the top at Now showing's height; the title's first baseline is
+ * level with their foot.
+ */
+.film__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-12);
+  margin-block-end: var(--space-6);
+}
+
+.film__name {
+  display: grid;
+  justify-items: start;
+}
+
+/* A long title breaks into two even lines, never leaving a word alone on the second. */
+.film__title {
+  margin-block-start: var(--film-title-gap, 0.2rem);
+  font-size: var(--text-display);
+  font-weight: 640;
+  line-height: 1.05;
+  letter-spacing: -0.022em;
+  text-wrap: balance;
+}
+
+/*
+ * The week's seats stand where Now showing's do, at its spacing. Under each day that plays, its
+ * number of showings, the figure alone; the word is said once, quiet, before the first figure
+ * (a seat's own label carries the whole count for a screen reader).
+ */
+.film__top .day-picker {
+  flex: none;
+
+  li:has(.day-picker__note:not(:empty)):not(li:has(.day-picker__note:not(:empty)) ~ li) .day-picker__note {
+    position: relative;
+
+    &::before {
+      position: absolute;
+      inset-inline-end: calc(100% + var(--space-2));
+      content: "showings";
+    }
+  }
+
+  /* An empty day's weekday stays easy to read, "Today" above all: it is what a customer looks for. */
+  li:first-child .day-picker__day--none .day-picker__weekday {
+    color: var(--color-quiet);
+  }
+}
+
+/* The screen's light starts a little lower here, so bare house stands between it and the notes over it. */
+.film__show .lit-screen__glow {
+  inset-block-start: -7%;
+}
+
+.film__show {
+  display: grid;
+  grid-template-columns: var(--film-columns);
+  gap: var(--space-12);
+  align-items: start;
+}
+
+/*
+ * The film's words, one block on one measure hanging from the screen's top edge: the facts line's
+ * rating box level with it, then when it opens, what it is and who made it.
+ */
+.film__words {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: var(--space-4);
+  /* Narrower than --measure: at the lead size it still holds about sixty characters a line, and every film's synopsis ends on a full last line. */
+  max-inline-size: 30rem;
+}
+
+/* A film that hasn't opened says when it does, first. */
+.film__opens {
+  font-size: var(--text-lead);
+  font-weight: 620;
+  line-height: 1.2;
+}
+
+/* The film's own page gives its synopsis a step up from Now showing's. */
+.film__synopsis {
+  font-size: var(--text-lead);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+/*
+ * Who made it and when: the roles quiet in a column of their own, the names in the text's colour
+ * hanging from one edge, so a long cast wraps under itself. One leading inside a credit, more air
+ * between credits.
+ */
+.film__credits {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-2) var(--space-3);
+  margin-block-start: var(--space-1);
+  font-size: var(--text-ui);
+  line-height: 1.4;
+
+  div {
+    display: contents;
+  }
+
+  dt {
+    color: var(--color-quiet);
+  }
+
+  dd {
+    text-wrap: balance;
+  }
+}
+
+.film__week {
+  position: relative;
+  z-index: 1;
+  /* The week's layout answers to its own width (the queries below). */
+  container-type: inline-size;
+  /* 40px under the screen: opening night's second line of rooms then ends well clear of the fold. */
+  margin-block-start: calc(var(--space-8) + var(--space-2));
+  /*
+   * The footer's hairline stands 48px inside the footer; taken back here, the week's last line is
+   * 32px over it, as every day is 32px over the hairline under it.
+   */
+  margin-block-end: calc(-1 * var(--space-12));
+}
+
+/* The section's heading stands on one hairline the width of the page, and what a seat costs follows it on its baseline. */
+.film__week-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-6);
+  padding-block-end: var(--space-4);
+  border-block-end: var(--line-plan) solid var(--color-line);
+}
+
+.film__section {
+  font-size: var(--text-headline);
+}
+
+.film__price {
+  color: var(--color-quiet);
+  font-size: var(--text-ui);
+}
+
+/*
+ * The week as one grid, every day's name on one of its columns' edges all the way down, and a
+ * hairline over each column between rows, as on the bill. A busy film's week is on the page's two
+ * columns; a quiet film's on three, each as wide as three showtimes, set on whole pixels.
+ */
+.film__days {
+  display: grid;
+  grid-template-columns: var(--film-columns);
+  column-gap: var(--space-12);
+}
+
+.film__days--3 {
+  grid-template-columns: repeat(3, 24.5rem);
+  justify-content: space-between;
+}
+
+.film__day {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  padding-block: var(--space-6) var(--space-8);
+
+  /* Jumped to from the seats, a day stands clear of the window's top. */
+  scroll-margin-block-start: var(--space-2);
+}
+
+.film__days--2 > .film__day:nth-child(n + 3),
+.film__days--3 > .film__day:nth-child(n + 4) {
+  border-block-start: var(--line-plan) solid var(--color-line);
+}
+
+/* The next day to go on sale takes the rest of the last row (the route counts it), or a row of its own when the last is full. */
+.film__day--rest {
+  grid-column: span var(--film-span);
+}
+
+.film__day--closing {
+  grid-column: 1 / -1;
+}
+
+/*
+ * In a row of days with three showings or fewer on the two columns, a day has its name beside its
+ * times on the showtimes' pitch: the name in the first two slots, the times from the third, so
+ * every such day's times start on the same line down the page, and the name's baseline is the
+ * first time's. A sold-out count goes under the date there.
+ */
+.film__day--beside {
+  grid-template-columns: calc(2 * var(--showtimes-column) + var(--showtimes-gutter)) 1fr;
+  column-gap: var(--showtimes-gutter);
+  align-items: baseline;
+
+  .film__day-head {
+    display: grid;
+  }
+
+  .film__day-note {
+    order: 1;
+  }
+
+  .film__next-day {
+    grid-column: 2;
+  }
+}
+
+/*
+ * Where three columns of three showtimes no longer fit (a window under about 1350px), a quiet week
+ * goes to two columns; where five no longer fit a column (under about 1350px), names go back over
+ * their times.
+ */
+@container (width < 79.5rem) {
+  .film__days--3 {
+    grid-template-columns: var(--film-columns);
+    justify-content: normal;
+  }
+
+  .film__days--3 > .film__day:nth-child(3) {
+    border-block-start: var(--line-plan) solid var(--color-line);
+  }
+
+  .film__days--3 > .film__day--rest {
+    grid-column: auto;
+  }
+}
+
+@container (width < 79.5rem) {
+  .film__day--beside {
+    grid-template-columns: 1fr;
+  }
+
+  .film__next-day {
+    grid-column: auto;
+  }
+}
+
+/*
+ * The day chosen at the seats has the rule over it lit across its column: the lit seat at the top
+ * may be out of view by then. (The route sets the class from the URL's hash: :target is not
+ * updated by a client-side navigation.)
+ */
+.film__day--chosen::after {
+  position: absolute;
+  inset-block-start: calc(-1 * var(--line-plan));
+  inset-inline: 0;
+  block-size: 2px;
+  background: var(--color-beam);
+  box-shadow: 0 0 calc(0.75rem * var(--lights-down)) var(--color-beam-glow);
+  content: "";
+}
+
+/* The name, and on its baseline what is worth knowing about the day, a clear step away; the date under them. */
+.film__day-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-4);
+}
+
+.film__day-name {
+  font-size: var(--text-title);
+  line-height: 1.2;
+}
+
+.film__day-line {
+  flex-basis: 100%;
+  color: var(--color-quiet);
+  font-size: var(--text-ui);
+}
+
+.film__day-note {
+  color: var(--color-quiet);
+  font-size: var(--text-ui);
+}
+
+/* A day with nothing to book, and the day after the week: name and line both quiet. */
+.film__day--quiet .film__day-name {
+  color: var(--color-quiet);
+}
+
+.film__next-day,
+.film__on-sale {
+  color: var(--color-quiet);
+  font-size: var(--text-ui);
+}
+
+.film__next-day .text-link {
+  color: var(--color-text);
+}
+
+/* A row of its own: the next day on sale on one line, "On sale tomorrow." on its baseline. */
+.film__day--closing .film__day-line {
+  flex-basis: auto;
+}

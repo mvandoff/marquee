@@ -1,0 +1,242 @@
+/* The reset is the only layered CSS. Unlayered rules beat layered ones, so it can never override a style. */
+@layer reset {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  body,
+  h1,
+  h2,
+  h3,
+  p,
+  ul,
+  ol,
+  dl,
+  dd,
+  figure {
+    margin: 0;
+  }
+
+  ul,
+  ol {
+    padding: 0;
+    list-style: none;
+  }
+
+  img,
+  svg {
+    display: block;
+    max-inline-size: 100%;
+  }
+
+  button,
+  select,
+  input {
+    font: inherit;
+    color: inherit;
+  }
+
+  a {
+    color: inherit;
+  }
+}
+
+/*
+ * The room. Dark is its native state: the house with the lights down, where the only strong
+ * light is the beam and whatever film is on the screen. Light is the same room with the house
+ * lights up. Every colour is one light-dark() pair, so the two can't drift apart.
+ */
+:root {
+  color-scheme: light dark;
+
+  /* The house: walls and floor, a surface raised off them, and the lines the plan is drawn in. */
+  --color-house: light-dark(#f0ebef, #1e0f1c);
+  --color-raised: light-dark(#fcf9fb, #2b1928);
+  --color-sunk: light-dark(#e7dfe5, #150a14);
+  --color-line: light-dark(#d8cdd6, #442f40);
+  --color-seat-line: light-dark(#7c6278, #aa8ea5);
+
+  /* Type: lit by the screen in the dark, ink on plaster with the lights up. */
+  --color-text: light-dark(#291226, #f2eaf0);
+  --color-quiet: light-dark(#665262, #b7a4b3);
+
+  /* The beam: what is yours and what you press. Light itself in the dark, upholstery by day. */
+  --color-beam: light-dark(#41173c, #e6edff);
+  --color-on-beam: light-dark(#ffffff, #1e0f1c);
+  --color-beam-glow: light-dark(rgb(65 23 60 / 0), rgb(150 180 255 / 0.5));
+
+  /* An empty seat's cushion. Solid in the dark too, so the screen's light never shows through it. */
+  --color-seat-free: light-dark(#fcf9fb, #231321);
+
+  /* A seat somebody is sitting in, and their head. */
+  --color-taken: light-dark(#ddd2db, #382535);
+  --color-taken-head: light-dark(#8f788b, #796075);
+  /* Just inside the edge of a picture, so a pale one keeps its edge against the wall. */
+  --color-picture-edge: light-dark(rgb(41 18 38 / 0.28), rgb(242 234 240 / 0.1));
+  /* Taken seats on a small plan, where they close up into one filled block. */
+  --color-taken-mass: light-dark(#6e566a, #8c7389);
+  /* A free seat on a small plan: the faintest mark in the room, a point on the floor. */
+  --color-free-point: light-dark(#cbbec8, #4c3849);
+
+  /* The exit sign: the one fixed colour in the room, kept for what needs attention now. */
+  --color-exit: light-dark(#b3261e, #ff8370);
+  --color-on-exit: light-dark(#ffffff, #1e0f1c);
+  --color-exit-wash: light-dark(#f9e4e0, #3d1a1e);
+
+  /* A printed code's ground and ink: the same in both themes, as on paper, so it scans in the dark. */
+  --color-code-ground: light-dark(#ffffff, #f2eaf0);
+  --color-code-ink: light-dark(#1e0f1c, #1e0f1c);
+
+  /* The lamps set into the aisle steps. */
+  --color-aisle-lamp: light-dark(#c6b9c3, #a8823f);
+
+  /* 1 with the lights down, 0 with them up: for what a colour pair can't say, like how far a glow carries. */
+  --lights-down: 0;
+
+  /* The light a lit sign throws into a dark room. Nothing with the lights up. */
+  --light-thrown: 0 0.25rem calc(1.5rem * var(--lights-down)) -0.125rem var(--color-beam-glow);
+
+  /*
+   * One family, three widths. Wide is the screen's voice (titles, the day, the total), regular
+   * is the house's (everything you read and press), narrow is the plate on a seat.
+   */
+  --font: "Mona Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --width-screen: 125%;
+  --width-house: 100%;
+  --width-plate: 82%;
+
+  --text-plate: 0.75rem;
+  --text-small: 0.8125rem;
+  --text-ui: 0.9375rem;
+  --text-body: 1rem;
+  --text-lead: 1.125rem;
+  --text-title: 1.3125rem;
+  --text-headline: 1.75rem;
+  --text-page: 2.25rem;
+  --text-display: 3rem;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+
+  /* Two shapes. A plate is anything flat and square-cut: a sign, a picture, a field. A seat is a seat. */
+  --radius-plate: 0.1875rem;
+  --radius-seat: 0.3125rem 0.3125rem 0.5625rem 0.5625rem;
+
+  /* Two line weights: the plan's hairline, and the outline of something free to take. */
+  --line-plan: 1px;
+  --line-seat: 1.5px;
+
+  --page: 80rem;
+  --gutter: clamp(2rem, 5.5vw, 5rem);
+  --measure: 34rem;
+  --header: 4.5rem;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --lights-down: 1;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --lights-down: 1;
+  }
+}
+
+html {
+  background: var(--color-house);
+  color: var(--color-text);
+  font-family: var(--font);
+  font-stretch: var(--width-house);
+  font-size: 100%;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  min-block-size: 100dvh;
+  display: flex;
+  flex-direction: column;
+  font-size: var(--text-body);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  font-stretch: var(--width-screen);
+  font-weight: 620;
+  line-height: 1.15;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-beam);
+  outline-offset: 3px;
+}
+
+.visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Every page is this wide and starts this far below the header. */
+.page {
+  inline-size: 100%;
+  max-inline-size: calc(var(--page) + 2 * var(--gutter));
+  margin-inline: auto;
+  padding: var(--space-6) var(--gutter) 0;
+}
+
+/*
+ * On paper the house lights are up and the ink is black: the same tokens, in black on white, so
+ * a printed page needs no styles of its own beyond what it leaves out.
+ */
+@media print {
+  :root,
+  :root[data-theme] {
+    color-scheme: light;
+    --lights-down: 0;
+    --color-house: #ffffff;
+    --color-raised: #ffffff;
+    --color-sunk: #ffffff;
+    --color-line: #8c8c8c;
+    --color-seat-line: #000000;
+    --color-text: #000000;
+    --color-quiet: #3d3d3d;
+    --color-beam: #000000;
+    --color-on-beam: #ffffff;
+    --color-beam-glow: transparent;
+    --color-seat-free: #ffffff;
+    --color-taken: #d9d9d9;
+    --color-taken-head: #808080;
+    --color-taken-mass: #8c8c8c;
+    --color-free-point: #cccccc;
+    --color-picture-edge: #000000;
+    --color-code-ground: #ffffff;
+    --color-code-ink: #000000;
+  }
+
+  .page {
+    max-inline-size: none;
+    padding: 0;
+  }
+}

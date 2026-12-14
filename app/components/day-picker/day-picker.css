@@ -1,0 +1,201 @@
+/*
+ * The week is a row of seven seats, drawn the way the plan draws them: a day you could choose
+ * is an outline with its number, and the day you chose is lit.
+ */
+:root {
+  /* How far under its seat's foot a sign's line of words starts: 14px, which on Now showing sets the seats' foot on the day's baseline. */
+  --day-picker-drop: 0.875rem;
+  /* What a sign takes under a seat, where a note takes one small line: for a page to keep in a week with no sign. */
+  --day-picker-sign: calc(var(--day-picker-drop) - var(--space-1) + var(--text-body) * 1.5);
+}
+
+.day-picker__days {
+  display: grid;
+  grid-template-columns: repeat(7, 3rem);
+  /* A page that writes a note under every seat sets the seats further apart. */
+  gap: var(--day-picker-gap, var(--space-3));
+}
+
+.day-picker__day {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  text-decoration: none;
+}
+
+.day-picker__day:focus-visible {
+  outline-offset: 4px;
+}
+
+.day-picker__weekday {
+  color: var(--color-quiet);
+  font-size: var(--text-small);
+  line-height: 1.3;
+}
+
+.day-picker__date {
+  display: grid;
+  place-items: center;
+  inline-size: 3rem;
+  block-size: 3rem;
+  border: var(--line-seat) solid var(--color-seat-line);
+  border-block-end-width: 0.3125rem;
+  border-radius: 0.375rem 0.375rem 0.875rem 0.875rem;
+  background: var(--color-seat-free);
+  font-size: var(--text-title);
+  font-stretch: var(--width-plate);
+  font-weight: 640;
+  line-height: 1;
+  font-variant-numeric: lining-nums;
+}
+
+.day-picker__day:hover .day-picker__date {
+  border-color: var(--color-text);
+  background: var(--color-raised);
+}
+
+/*
+ * What is worth knowing about a day, written under its seat as its name is over it: the same
+ * colour and size, the house width, so it reads at a glance. It may run wider than its seat, into
+ * the gaps.
+ */
+.day-picker__note {
+  min-block-size: 1rem;
+  /* Wider than the seat, without pushing the seat off its place in the row. */
+  margin-inline: -1rem;
+  color: var(--color-quiet);
+  font-size: var(--text-small);
+  line-height: 1rem;
+  white-space: nowrap;
+}
+
+/*
+ * What is new on a day hangs from its seat: a stem drawn down from the middle of the seat's foot,
+ * in the seat's own line, to a chip filled in that same colour, so stem and chip are one sign and
+ * plainly that day's. The chip is as deep as a line of body text, clear of the seat by the stem's
+ * drop, and may run wider than the seat. It stays whichever day is chosen.
+ */
+.day-picker__sign {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  /* Hung from the seat's foot itself, so the link's own gap is taken back. */
+  margin-block-start: calc(-1 * var(--space-1));
+  /* Wider than the seat, without pushing the seat off its place in the row. */
+  margin-inline: -1.5rem;
+  padding-block-start: var(--day-picker-drop);
+  white-space: nowrap;
+}
+
+/* The stem runs into the chip's top edge. */
+.day-picker__sign::before {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: calc(50% - var(--line-seat) / 2);
+  inline-size: var(--line-seat);
+  block-size: var(--day-picker-drop);
+  background: var(--color-seat-line);
+  content: "";
+}
+
+.day-picker__sign-words {
+  padding-inline: var(--space-2);
+  border-radius: 0.375rem;
+  background: var(--color-seat-line);
+  color: var(--color-house);
+  font-size: var(--text-small);
+  font-weight: 600;
+  line-height: calc(var(--text-body) * 1.5);
+}
+
+/*
+ * In a row that carries a sign the focus ring goes round the seat alone, as it does on the plan:
+ * round the whole day it would cut through the sign's words, which run wider than the seat.
+ */
+.day-picker__days:has(.day-picker__sign) .day-picker__day:focus-visible {
+  outline: none;
+
+  .day-picker__date {
+    outline: 2px solid var(--color-beam);
+    outline-offset: 3px;
+  }
+}
+
+/* The sign is part of its day's target, so it lifts with the seat's edge. */
+.day-picker__day:hover .day-picker__sign::before,
+.day-picker__day:hover .day-picker__sign-words {
+  background: var(--color-text);
+}
+
+/*
+ * A day with nothing to choose: the seat's outline only, as faint as a hairline, with no heavier
+ * back edge, so in greyscale it is still plainly not a seat to take.
+ */
+.day-picker__day.day-picker__day--none {
+  /* A step fainter with the lights down, where the playing seats are outlines too, not filled white. */
+  --none-ink: light-dark(
+    color-mix(in oklab, var(--color-quiet) 72%, var(--color-house)),
+    color-mix(in oklab, var(--color-quiet) 56%, var(--color-house))
+  );
+  --none-line: light-dark(var(--color-line), color-mix(in oklab, var(--color-line) 70%, var(--color-house)));
+
+  /* The weekday a step clearer than the seat, with the lights down too. */
+  .day-picker__weekday {
+    color: light-dark(var(--none-ink), color-mix(in oklab, var(--color-quiet) 80%, var(--color-house)));
+  }
+
+  .day-picker__date {
+    border-color: var(--none-line);
+    border-block-end-width: var(--line-seat);
+    background: none;
+    color: var(--none-ink);
+    font-weight: 500;
+  }
+}
+
+.day-picker__day[aria-current="page"] {
+  .day-picker__weekday {
+    color: var(--color-text);
+    font-weight: 620;
+  }
+
+  /*
+   * Lit all over, back edge included, so nothing grey runs under the light; the cushion keeps the
+   * back edge's room at its top too, so the number still sits in the middle of the seat.
+   */
+  .day-picker__date {
+    padding-block-start: calc(0.3125rem - var(--line-seat));
+    border-color: var(--color-beam);
+    background: var(--color-beam);
+    color: var(--color-on-beam);
+    font-weight: 760;
+    box-shadow: 0 0 calc(1rem * var(--lights-down)) var(--color-beam-glow);
+  }
+
+  .day-picker__note {
+    color: var(--color-text);
+  }
+
+  /* The sign of a lit seat is lit with it, so nothing grey hangs from the light. */
+  .day-picker__sign::before,
+  .day-picker__sign-words {
+    background: var(--color-beam);
+  }
+
+  .day-picker__sign-words {
+    color: var(--color-on-beam);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .day-picker__date {
+    transition:
+      background-color 120ms,
+      border-color 120ms;
+  }
+
+  .day-picker__sign::before,
+  .day-picker__sign-words {
+    transition: background-color 120ms;
+  }
+}

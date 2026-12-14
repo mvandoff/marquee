@@ -1,0 +1,13 @@
+/* A film's rating is a certificate, so it gets the box a certificate comes in. */
+.rating {
+  display: inline-block;
+  padding: 0 0.375rem;
+  border: var(--line-plan) solid var(--color-seat-line);
+  border-radius: var(--radius-plate);
+  color: var(--color-text);
+  font-size: var(--text-small);
+  font-stretch: var(--width-plate);
+  font-weight: 640;
+  line-height: 1.45;
+  white-space: nowrap;
+}

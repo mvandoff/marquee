@@ -1,0 +1,225 @@
+/*
+ * The seat picker's two columns: the work on the left, the order beside it behind one hairline.
+ * Composed for one screen: everything needed to pay, then the footer, whose hairline the wall
+ * between the columns comes down to meet. The page fills what the footer leaves, and runs on
+ * under the footer's top padding, so the two lines join.
+ */
+.checkout {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) clamp(18rem, 24vw, 21rem);
+  gap: var(--space-8);
+  margin-block-end: calc(-1 * var(--space-12));
+  padding-block: var(--space-2) 0;
+}
+
+/*
+ * Too deep for the footer to start in the first screen (two errors or more): the page fills
+ * the screen, so the footer starts clearly below it rather than a few pixels into it.
+ */
+.checkout[data-long] {
+  min-block-size: calc(100dvh - var(--header));
+}
+
+/*
+ * The way back, the heading and the form down the left, and the room the seats are in beside
+ * the form, standing on the same line as the Pay button.
+ */
+.checkout__work {
+  container-type: inline-size;
+  min-inline-size: 0;
+  /* Air between the work and the footer's line, when the work is what decides the page's depth. */
+  padding-block-end: var(--space-8);
+}
+
+.checkout__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 32rem) minmax(0, 1fr);
+  grid-template-areas:
+    "back back"
+    "lead lead"
+    "form room";
+  column-gap: var(--space-8);
+  align-items: start;
+}
+
+.checkout__back {
+  grid-area: back;
+}
+
+/* Once the hold has ended its notice holds the ways on; the slot stays, so nothing moves. */
+.checkout__back[data-hidden] {
+  visibility: hidden;
+}
+
+.checkout__form {
+  grid-area: form;
+  display: grid;
+  gap: var(--space-8);
+  max-inline-size: 32rem;
+}
+
+/* The heading, or the notice that the hold has ended: the same height either way. */
+.checkout__lead {
+  --lead: 7rem;
+  grid-area: lead;
+  block-size: var(--lead);
+  margin-block-start: var(--space-2);
+}
+
+/* The notice rises into the way back's empty slot, ending where the heading's slot does. */
+.checkout__lead[data-ended] {
+  block-size: calc(var(--lead) + 2rem);
+  margin-block-start: -1.5rem;
+}
+
+.checkout__title {
+  font-size: var(--text-page);
+  font-weight: 640;
+  letter-spacing: -0.022em;
+}
+
+.checkout__intro {
+  margin-block-start: var(--space-1);
+  color: var(--color-quiet);
+}
+
+
+/* Two groups, 48px apart: clearly more than the 24px between two fields. */
+.checkout__fields {
+  display: grid;
+  gap: var(--space-12);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* Fields 24px apart, a group's heading a little closer to the first, as it belongs to all of them. */
+.checkout__group {
+  display: grid;
+  gap: var(--space-6);
+
+  > :first-child {
+    margin-block-end: calc(-1 * var(--space-2));
+  }
+}
+
+.checkout__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-3);
+}
+
+.checkout__heading {
+  font-size: var(--text-lead);
+}
+
+/* Said once, beside the card's heading, where the worry about a charge comes up. */
+.checkout__demo {
+  color: var(--color-quiet);
+  font-size: var(--text-small);
+}
+
+.checkout__fields:disabled .checkout__heading {
+  color: var(--color-quiet);
+}
+
+/* The way on, and under it what happens next. */
+.checkout__pay {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.checkout__next {
+  color: var(--color-quiet);
+  font-size: var(--text-small);
+}
+
+/*
+ * The last minute, said where the hand is: the line under Pay becomes the time left, in the exit
+ * sign's colour. The page's one urgent thing; the heading's line and the order's clock agree.
+ */
+.checkout__next[data-ending] {
+  color: var(--color-exit);
+  font-size: var(--text-ui);
+  font-weight: 600;
+  font-variant-numeric: lining-nums;
+}
+
+/*
+ * The room the seats are in, as a plan: theirs lit and ringed, the crowd receded, the film's light
+ * on the front rows with the lights down. It hangs from the form's first line beside the details
+ * it answers: its front wall level with the cap of "Your details" and, drawn that deep, its back
+ * wall on the Email box's foot. It stays put whatever the form below does (errors, an ended
+ * hold). A room is centred, and so is its caption.
+ */
+.checkout__room {
+  grid-area: room;
+  align-self: start;
+  padding-block-start: 0.25rem;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.checkout__plan--middling,
+.checkout__plan--narrow {
+  display: none;
+}
+
+.checkout__caption {
+  color: var(--color-quiet);
+  font-size: var(--text-small);
+  text-align: center;
+}
+
+/* The order is across a wall from the work: one hairline, ending where the work does. */
+.checkout__side {
+  padding-inline-start: var(--space-8);
+  border-inline-start: var(--line-plan) solid var(--color-line);
+}
+
+.checkout__order {
+  position: sticky;
+  inset-block-start: var(--space-6);
+  padding-block-start: var(--space-2);
+}
+
+/*
+ * In a narrower window the form takes a little less width, then the room is drawn smaller beside
+ * it, and the notice that the hold has ended takes a second line of words. The plans are drawn
+ * in whole pixels, one size for each step, so none is ever scaled.
+ */
+@container (width < 56rem) {
+  .checkout__layout {
+    grid-template-columns: minmax(0, 28rem) minmax(0, 1fr);
+    column-gap: var(--space-6);
+  }
+
+  .checkout__lead {
+    --lead: 8.75rem;
+  }
+}
+
+@container (width < 51rem) {
+  .checkout__plan--wide {
+    display: none;
+  }
+
+  .checkout__plan--middling {
+    display: block;
+  }
+}
+
+@container (width < 46.5rem) {
+  .checkout__plan--middling {
+    display: none;
+  }
+
+  .checkout__plan--narrow {
+    display: block;
+  }
+}

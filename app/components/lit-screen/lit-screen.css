@@ -1,0 +1,80 @@
+.lit-screen {
+  position: relative;
+  isolation: isolate;
+}
+
+/*
+ * A cinema screen curves towards the room, so from a seat its top and bottom edges bow in at
+ * the middle. The mask cuts that shape: the same picture, but unmistakably on a screen.
+ */
+.lit-screen__picture,
+.lit-screen::after {
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 0Q50 7 100 0V100Q50 93 0 100Z'/%3E%3C/svg%3E")
+    center / 100% 100% no-repeat;
+}
+
+.lit-screen__picture {
+  inline-size: 100%;
+  block-size: auto;
+  aspect-ratio: 2.39;
+  object-fit: cover;
+  object-position: center 28%;
+  background: var(--color-sunk);
+}
+
+/*
+ * An edge just inside the screen keeps the bow against the wall whatever the picture. Lights up,
+ * with no light thrown to carry the shape, it is a firm 2px line in the plan's seat-line colour
+ * (#7c6278, --color-seat-line lights up), the line every room is drawn in, with a little shading
+ * inwards, so a pale sky never runs into the wall and the curve is seen first. Lights down it is
+ * a faint light hairline, where a dark still meets a dark room.
+ */
+.lit-screen::before,
+.lit-screen::after {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  content: "";
+  pointer-events: none;
+}
+
+.lit-screen::after {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 0Q50 7 100 0V100Q50 93 0 100Z' fill='none' stroke='%237c6278' stroke-width='4' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E")
+      center / 100% 100% no-repeat,
+    linear-gradient(rgb(41 18 38 / 0.14), transparent 9% 92%, rgb(41 18 38 / 0.08));
+  opacity: calc(1 - var(--lights-down));
+}
+
+.lit-screen::before {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 0Q50 7 100 0V100Q50 93 0 100Z' fill='none' stroke='%23f2eaf0' stroke-opacity='0.4' stroke-width='2' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E")
+    center / 100% 100% no-repeat;
+  opacity: var(--lights-down);
+}
+
+/*
+ * Lights down, the picture lights the room: the same image, blurred, falling off smoothly from
+ * the screen's edges and gone before the film's facts. Its box is larger than the blurred image,
+ * so the fade, not a box, is where the light ends. A film's --glow evens out bright and dark
+ * pictures. Lights up, the house lights wash it out, so the screen throws nothing.
+ */
+.lit-screen__glow {
+  position: absolute;
+  z-index: -1;
+  inset: -14% -6% -26%;
+  opacity: calc(0.9 * var(--lights-down));
+  pointer-events: none;
+  mask:
+    linear-gradient(transparent, #000 22% 68%, transparent),
+    linear-gradient(90deg, transparent, #000 12% 88%, transparent);
+  mask-composite: intersect;
+
+  img {
+    position: absolute;
+    inset: 12% 8% 14%;
+    inline-size: 84%;
+    block-size: 74%;
+    object-fit: cover;
+    filter: blur(2.25rem) saturate(1.5) brightness(var(--glow, 1));
+  }
+}

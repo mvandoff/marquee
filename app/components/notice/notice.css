@@ -1,0 +1,59 @@
+.notice {
+  container-type: inline-size;
+}
+
+/* A plate: square-cut, a hairline round it, raised off the wall. */
+.notice__sign {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: var(--line-plan) solid var(--color-line);
+  border-radius: var(--radius-plate);
+  background: var(--color-raised);
+  font-size: var(--text-ui);
+  line-height: 1.45;
+}
+
+.notice__words {
+  display: grid;
+  gap: var(--space-1);
+  max-inline-size: 40rem;
+}
+
+.notice__title {
+  font-size: var(--text-lead);
+  line-height: 1.3;
+}
+
+.notice__actions {
+  display: grid;
+  gap: var(--space-2);
+}
+
+/*
+ * The exit sign: the one fixed colour in the room, and the only thing on a page that has it as
+ * a box. Lit from inside, so in the dark it throws a little of its colour.
+ */
+.notice[data-tone="urgent"] .notice__sign {
+  border: var(--line-seat) solid var(--color-exit);
+  background: var(--color-exit-wash);
+  box-shadow: 0 0 calc(1.5rem * var(--lights-down)) -0.25rem
+    color-mix(in srgb, var(--color-exit) 45%, transparent);
+
+  .notice__title {
+    color: var(--color-exit);
+  }
+}
+
+/* Wide enough for the actions to stand beside the words. */
+@container (min-width: 36rem) {
+  .notice__sign {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-6);
+  }
+
+  .notice__actions {
+    min-inline-size: 12rem;
+  }
+}

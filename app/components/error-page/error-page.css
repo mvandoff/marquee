@@ -1,0 +1,77 @@
+/*
+ * An address that leads nowhere: what happened and the way back to booking, where every page's
+ * heading stands, and under it the house itself, empty, with nothing on its screen. One screen.
+ */
+.error-page {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-block-size: calc(100dvh - var(--header));
+  padding-block-end: var(--space-8);
+}
+
+.error-page__title {
+  font-size: var(--text-page);
+  font-weight: 640;
+  letter-spacing: -0.022em;
+}
+
+.error-page__words {
+  max-inline-size: 40rem;
+  margin-block-start: var(--space-2);
+  color: var(--color-quiet);
+  text-wrap: pretty;
+}
+
+/* The address repeated back, as the ticket repeats a code: in the text's own colour. */
+.error-page__address {
+  color: var(--color-text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* The one lit way back, and beside it at most two quiet ones. */
+.error-page__ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-8);
+  margin-block-start: var(--space-6);
+  font-size: var(--text-ui);
+}
+
+/*
+ * The house, centred as every room is, a fixed step under the way back: the seat picker's
+ * room with nobody in it and the lights down. The seats are only outlines, unnumbered, as dim as
+ * the room's own lines; the screen is dark; the aisle lamps, which never go out, are the only light.
+ */
+.error-page__house {
+  inline-size: 100%;
+  /* 28px a seat: the whole room inside the first screen, whether the words take one line or two. */
+  max-inline-size: 42.525rem;
+  justify-self: center;
+  margin-block-start: var(--space-12);
+
+  .seat-map__cushion {
+    border-color: color-mix(in oklab, var(--color-seat-line) 55%, var(--color-house));
+    background: none;
+    font-size: 0;
+    color: color-mix(in oklab, var(--color-seat-line) 55%, var(--color-house));
+  }
+
+  .seat-map__row-letter,
+  .seat-map__screen-label {
+    color: var(--color-quiet);
+  }
+}
+
+/* A fault's stack, while developing only, where the house would stand. */
+.error-page__stack {
+  align-self: start;
+  margin-block-start: var(--space-8);
+  padding: var(--space-4);
+  overflow: auto;
+  max-block-size: 32rem;
+  border: var(--line-plan) solid var(--color-line);
+  border-radius: var(--radius-plate);
+  font-size: var(--text-small);
+}

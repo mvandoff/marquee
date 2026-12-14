@@ -1,0 +1,242 @@
+/* Not a card: a column on the wall, its parts kept apart by the plan's hairline. */
+.booking-order {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.booking-order__part {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.booking-order [hidden] {
+  display: none;
+}
+
+.booking-order__heading {
+  font-size: var(--text-lead);
+}
+
+.booking-order__note {
+  color: var(--color-quiet);
+  font-size: var(--text-ui);
+}
+
+.booking-order__note--small {
+  font-size: var(--text-small);
+}
+
+.booking-order__seats {
+  border-block-end: var(--line-plan) solid var(--color-line);
+}
+
+.booking-order__seat {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-block-size: 2.75rem;
+  border-block-start: var(--line-plan) solid var(--color-line);
+}
+
+/* Six or more: a little closer, so even the most one booking holds fits beside the room. */
+.booking-order__seats[data-many] .booking-order__seat {
+  min-block-size: 2.25rem;
+}
+
+/*
+ * With a way to remove it, on the seat picker: the cross waits just left of the price and shows
+ * when the pointer or the keyboard is on the line, so the prices, the total, the rules and the
+ * button all end on the column's one right edge.
+ */
+.booking-order__seat:has(.booking-order__remove) {
+  grid-template-columns: 2.25rem minmax(0, 1fr) 2rem auto;
+}
+
+/* The seat as it looks on the plan once it's yours. */
+.booking-order__seat-id {
+  display: grid;
+  place-items: center;
+  block-size: 1.875rem;
+  border-radius: var(--radius-seat);
+  background: var(--color-beam);
+  color: var(--color-on-beam);
+  font-size: var(--text-small);
+  font-stretch: var(--width-plate);
+  font-weight: 760;
+  font-variant-numeric: lining-nums;
+}
+
+/* Back on sale when a hold has ended: the seat as a free one looks, outlined and unlit. */
+.booking-order__seats[data-released] .booking-order__seat-id {
+  background: none;
+  box-shadow: inset 0 0 0 var(--line-seat) var(--color-seat-line);
+  color: var(--color-text);
+}
+
+.booking-order__seat-where {
+  font-size: var(--text-ui);
+}
+
+.booking-order__price,
+.booking-order__total strong {
+  font-variant-numeric: lining-nums;
+}
+
+.booking-order__remove {
+  display: grid;
+  place-items: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-plate);
+  background: none;
+  color: var(--color-quiet);
+  cursor: pointer;
+
+  svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+  }
+}
+
+.booking-order__remove:hover,
+.booking-order__remove:focus-visible {
+  background: var(--color-taken);
+  color: var(--color-text);
+}
+
+.booking-order__seat:not(:hover, :focus-within) .booking-order__remove {
+  opacity: 0;
+}
+
+/* The two nearest showings when this one is sold out, as Now showing draws them. */
+.booking-order__showtimes {
+  padding-block: var(--space-1) var(--space-2);
+}
+
+/* A seat that went to someone else: as it now looks on the plan, ringed in the exit sign's colour, with the reason where the price was. */
+.booking-order__seat--lost {
+  .booking-order__seat-id {
+    background: var(--color-exit-wash);
+    box-shadow: inset 0 0 0 var(--line-seat) var(--color-exit);
+    color: var(--color-exit);
+  }
+
+  .booking-order__seat-where {
+    grid-column: 2 / -1;
+    color: var(--color-exit);
+  }
+}
+
+.booking-order__total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+
+  strong {
+    font-size: var(--text-headline);
+    font-stretch: var(--width-screen);
+    font-weight: 620;
+    letter-spacing: -0.015em;
+    line-height: 1.15;
+  }
+}
+
+.booking-order__count {
+  margin-inline-start: var(--space-2);
+  color: var(--color-quiet);
+  font-size: var(--text-ui);
+}
+
+/*
+ * The hold, at checkout, under the total: the time left on the money's right edge, ten marks
+ * for the ten minutes that empty as it runs, and what happens when it runs out. Calm while
+ * there is time.
+ */
+.booking-order__hold {
+  display: grid;
+  gap: var(--space-2);
+  margin-block-start: var(--space-4);
+}
+
+.booking-order__hold-time {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: var(--text-ui);
+
+  strong {
+    font-size: var(--text-title);
+    font-stretch: var(--width-screen);
+    font-variant-numeric: lining-nums;
+    font-weight: 620;
+    letter-spacing: -0.012em;
+    line-height: 1.2;
+  }
+}
+
+/* Once the total has gone (a hold that ended), the hold follows the seats at the column's own gap. */
+.booking-order__total[hidden] + .booking-order__hold {
+  margin-block-start: 0;
+}
+
+/* The money's own open figures, each in a cell a zero wide, centred, so the time never jiggles. */
+.booking-order__digit {
+  display: inline-block;
+  inline-size: 1ch;
+  text-align: center;
+}
+
+/* Ten minutes, ten marks: the faint track of each shows from the start, and each empties in turn. */
+.booking-order__hold-marks {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 3px;
+  block-size: 0.1875rem;
+
+  i {
+    border-radius: 1px;
+    background: linear-gradient(
+      to right,
+      var(--color-quiet) calc(var(--full) * 100%),
+      var(--color-line) calc(var(--full) * 100%)
+    );
+  }
+}
+
+.booking-order__hold-note {
+  color: var(--color-quiet);
+  font-size: var(--text-small);
+}
+
+/* The last minute: the time and the last mark in the exit sign's colour, agreeing with the line at Pay without growing to compete. */
+.booking-order__hold[data-state="ending"] {
+  strong {
+    color: var(--color-exit);
+  }
+
+  .booking-order__hold-marks i {
+    background: linear-gradient(
+      to right,
+      var(--color-exit) calc(var(--full) * 100%),
+      var(--color-line) calc(var(--full) * 100%)
+    );
+  }
+}
+
+/* Over: quiet. The notice on the page says what to do. */
+.booking-order__hold[data-state="ended"] strong {
+  color: var(--color-quiet);
+}
+
+/* Released seats: what they are and cost said quietly, as nothing is theirs or owed now. */
+.booking-order__seats[data-released] {
+  .booking-order__seat-where,
+  .booking-order__price {
+    color: var(--color-quiet);
+  }
+}

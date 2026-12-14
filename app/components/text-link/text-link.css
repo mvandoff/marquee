@@ -1,0 +1,36 @@
+/* A link in a line of words: the text's own colour, underlined, heavier under the pointer. */
+.text-link {
+  font-weight: 620;
+  text-decoration-line: underline;
+  text-decoration-thickness: 0.07em;
+  text-underline-offset: 0.22em;
+}
+
+.text-link:hover {
+  text-decoration-thickness: 0.14em;
+}
+
+/* The way back to the page before: quiet, with a drawn chevron because it goes back. */
+.text-link--back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-quiet);
+  font-size: var(--text-ui);
+  font-weight: 500;
+  text-decoration: none;
+
+  svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+
+.text-link--back:hover {
+  color: var(--color-text);
+  text-decoration: underline;
+  text-decoration-thickness: 0.07em;
+}
