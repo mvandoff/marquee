@@ -2,17 +2,17 @@
 
 ## High Level Design
 
-I used React Router in framework mode and Postgres. The app uses React Router’s built-in loaders and actions for the backend, backed by plain booking modules and a standard REST API contract under `/v1`. That keeps things simple now while making it straightforward to extract the backend into a separate service if we ever want to scale it independently. Cinemas, films, and room layouts are kept as static in-app data for the demo.
+I used React Router in framework mode and Postgres. The app uses React Router’s built-in loaders and actions for the backend, backed by plain booking modules and a standard REST API contract. That keeps things simple now while making it straightforward to extract the backend into a separate service if we ever want to scale it independently. Cinemas, films, and room layouts are kept as static in-app data for the demo.
 
 ![Architecture diagram: tables, statuses, and the client, server, and Postgres flow](https://raw.githubusercontent.com/mvandoff/marquee/main/docs/architecture.png)
 
 ## Back of the Envelope Estimation
 
 - **Scale:** 8 locations × 8 screens = 64 screens (~8,500 seats, ~320 showings/day).
-- **Peak writes (opening night):** Even if 4 prime 210-seat showings per location (~6,700 seats, ~2,500 bookings) sell out in 3 minutes, that’s ~15 bookings/sec, or ~150–300 write tx/sec at peak with 5–10× contention retries.
+- **Peak writes (opening night):** Even if 4 prime 210-seat showings per location (~6,700 seats, ~2,500 bookings) sell out in 3 minutes, that’s ~15 bookings/sec, or ~150–300 write tx/sec.
 - **Storage:** ~320 showings/day → a few million seat rows (~1–2 GB/year).
 
-One Postgres primary (with Multi-AZ failover for availability) is plenty for this write volume. Scaling for Friday spikes just takes a CDN for posters and cached listings, autoscaled stateless app servers behind a load balancer, and connection pooling (PgBouncer / RDS Proxy) so app bursts don’t exhaust DB connections.
+One Postgres primary (with Multi-AZ failover for availability) is plenty for this write volume. Scaling for Friday spikes just takes a CDN for posters and cached listings, autoscaled stateless app servers behind a load balancer, and connection pooling so app bursts don’t exhaust DB connections.
 
 ## API Endpoints
 
