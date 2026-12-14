@@ -25,12 +25,14 @@ The calendar is pinned: the app's today is Sunday 13 December 2026, whatever the
 | `bun run dev` | Development server with hot reload |
 | `bun run typecheck` | Generate route types and type-check |
 | `bun run build` | Production build |
-| `bun run start` | Serve the production build, on Node, at `http://localhost:3000` (or `PORT`) |
+| `bun run start` | Serve the production build on Node with `server.js`, at `http://localhost:3000` (or `PORT` and `HOST`) |
 | `bun test` | Run the tests, against the `marquee_test` database |
 | `bun run db:create` | Create the `marquee` and `marquee_test` databases, if they aren't there |
 | `bun run db:migrate` | Bring the schema up to date |
 | `bun run db:seed` | Empty the tables and fill them with a week of showings at all 8 cinemas |
 | `bun run db:reset` | Drop every table, then migrate and seed |
+
+In production, `server.js` sits behind a proxy on the same machine that ends TLS, such as Caddy. It trusts the proxy's `X-Forwarded-Proto` only from loopback, so a request that came over HTTPS is treated as one, its cookies are Secure, and its forms pass React Router's check that a post comes from the site's own origin.
 
 ## Database
 

@@ -5,7 +5,7 @@
   "scripts": {
     "build": "react-router build",
     "dev": "react-router dev",
-    "start": "node node_modules/.bin/react-router-serve ./build/server/index.js",
+    "start": "node server.js",
     "typecheck": "react-router typegen && tsc",
     "test": "bun test",
     "db:create": "bun db/cli.ts create",
@@ -15,9 +15,12 @@
   },
   "dependencies": {
     "@fontsource-variable/mona-sans": "^5.3.1",
+    "@react-router/express": "^8.5.4",
     "@react-router/node": "^8.5.4",
-    "@react-router/serve": "^8.5.4",
+    "compression": "^1.8.2",
+    "express": "^5.3.0",
     "isbot": "^5.1.36",
+    "morgan": "^1.12.1",
     "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

@@ -8,8 +8,10 @@ type Asked = {
   form?: Record<string, string>;
   /** The Cookie header the browser would send. */
   cookie?: string;
-  /** Any other headers the request comes with, as a proxy in front of the app would add them. */
+  /** Any other headers the request comes with. */
   headers?: Record<string, string>;
+  /** Made over HTTPS, as the server has a request that came through the proxy in front of it. */
+  https?: boolean;
 };
 
 export type Answer = {
@@ -29,10 +31,10 @@ export type Answer = {
 export async function call(
   handler: (args: never) => unknown,
   path: string,
-  { params, form, cookie, headers: extra }: Asked,
+  { params, form, cookie, headers: extra, https }: Asked,
 ): Promise<Answer> {
   const headers = new Headers({ ...extra, ...(cookie ? { Cookie: cookie } : undefined) });
-  const request = new Request(`http://localhost${path}`, form ? { method: "POST", body: new URLSearchParams(form), headers } : { headers });
+  const request = new Request(`${https ? "https" : "http"}://localhost${path}`, form ? { method: "POST", body: new URLSearchParams(form), headers } : { headers });
 
   let result: unknown;
   try {

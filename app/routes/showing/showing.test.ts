@@ -42,20 +42,17 @@ describe("continuing to checkout", () => {
     expect(answer.cookies).toEqual([`hold-${MATINEE}=${bookingOf(answer)}; Path=/; Max-Age=600; HttpOnly; SameSite=Lax`]);
   });
 
-  test("makes that cookie Secure when the proxy in front says the browser came over HTTPS, and only then", async () => {
-    const overHttps = await call(action, PICKER, {
-      params: { id: MATINEE },
+  test("makes that cookie Secure when the browser came over HTTPS, and only then", async () => {
+    const overHttps = await call(action, PICKER, { params: { id: MATINEE }, form: { seats: "F7" }, https: true });
+    expect(overHttps.cookies).toEqual([`hold-${MATINEE}=${bookingOf(overHttps)}; Path=/; Max-Age=600; HttpOnly; SameSite=Lax; Secure`]);
+
+    // The header alone is anyone's to send: only the server, trusting the proxy, makes a request https.
+    const forged = await call(action, PICKER, {
+      params: { id: EVENING },
       form: { seats: "F7" },
       headers: { "X-Forwarded-Proto": "https" },
     });
-    expect(overHttps.cookies).toEqual([`hold-${MATINEE}=${bookingOf(overHttps)}; Path=/; Max-Age=600; HttpOnly; SameSite=Lax; Secure`]);
-
-    const overHttp = await call(action, PICKER, {
-      params: { id: EVENING },
-      form: { seats: "F7" },
-      headers: { "X-Forwarded-Proto": "http" },
-    });
-    expect(overHttp.cookies[0]).not.toContain("Secure");
+    expect(forged.cookies[0]).not.toContain("Secure");
   });
 
   test("goes back to the picker when someone else has a seat, naming it, and holds nothing", async () => {

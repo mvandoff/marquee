@@ -2,23 +2,13 @@ import { describe, expect, test } from "bun:test";
 import { overHttps, preferenceCookie } from "./preferences";
 
 describe("overHttps", () => {
-  const request = (url: string, headers?: Record<string, string>) => new Request(url, { headers });
-
-  test("is true when the proxy in front of the app says the browser came over HTTPS", () => {
-    expect(overHttps(request("http://localhost:3000/", { "X-Forwarded-Proto": "https" }))).toBe(true);
-    expect(overHttps(request("http://localhost:3000/", { "X-Forwarded-Proto": "HTTPS" }))).toBe(true);
-    // Through more than one proxy, the first scheme is the browser's.
-    expect(overHttps(request("http://localhost:3000/", { "X-Forwarded-Proto": "https, http" }))).toBe(true);
+  test("is true for a request with an https URL, as the server gives one that came through the proxy", () => {
+    expect(overHttps(new Request("https://marquee.example/"))).toBe(true);
   });
 
-  test("is true when the request itself is HTTPS", () => {
-    expect(overHttps(request("https://marquee.example/"))).toBe(true);
-  });
-
-  test("is false over plain HTTP, as on localhost with no proxy", () => {
-    expect(overHttps(request("http://localhost:3000/"))).toBe(false);
-    expect(overHttps(request("http://localhost:3000/", { "X-Forwarded-Proto": "http" }))).toBe(false);
-    expect(overHttps(request("http://localhost:3000/", { "X-Forwarded-Proto": "http, https" }))).toBe(false);
+  test("is false over plain HTTP, as on localhost, whatever headers the request claims", () => {
+    expect(overHttps(new Request("http://localhost:3000/"))).toBe(false);
+    expect(overHttps(new Request("http://localhost:3000/", { headers: { "X-Forwarded-Proto": "https" } }))).toBe(false);
   });
 });
 

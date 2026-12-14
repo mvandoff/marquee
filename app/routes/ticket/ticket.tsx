@@ -32,6 +32,11 @@ export const handle = {
   cinema: (data: Awaited<ReturnType<typeof loader>> | undefined) => data?.ticket.showing.cinema,
 } satisfies HeaderHandle;
 
+// The ticket carries the customer's name, email and card: no shared cache may keep it.
+export function headers(): HeadersInit {
+  return { "Cache-Control": "private, no-store" };
+}
+
 export function meta({ loaderData }: Route.MetaArgs) {
   if (!loaderData) return [];
   const { film, time, date } = loaderData.ticket.showing;

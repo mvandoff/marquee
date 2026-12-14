@@ -30,15 +30,12 @@ export function readCookies(header: string | null): Map<string, string> {
 }
 
 /**
- * Whether the browser reached the site over HTTPS, so its cookies can be Secure. In production the
- * app listens on plain HTTP behind a proxy that ends TLS and says so in X-Forwarded-Proto. On
- * localhost there is no proxy and no TLS, and a browser may drop a Secure cookie there.
+ * Whether the browser reached the site over HTTPS, so its cookies can be Secure. Behind the proxy
+ * that ends TLS in production, the server gives such a request an https URL (see server.js). On
+ * localhost there is no TLS, and a browser may drop a Secure cookie there.
  */
 export function overHttps(request: Request): boolean {
-  if (new URL(request.url).protocol === "https:") return true;
-  // A chain of proxies lists one scheme each: the first is the one the browser used.
-  const forwarded = request.headers.get("X-Forwarded-Proto")?.split(",")[0].trim().toLowerCase();
-  return forwarded === "https";
+  return new URL(request.url).protocol === "https:";
 }
 
 export function isTheme(value: unknown): value is Theme {

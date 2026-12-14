@@ -180,11 +180,7 @@ describe("holding the seats again", () => {
     const old = await hold();
     await runOut(old);
 
-    const answer = await call(action, `/checkout/${old}`, {
-      params: { bookingId: old },
-      form: again,
-      headers: { "X-Forwarded-Proto": "https" },
-    });
+    const answer = await call(action, `/checkout/${old}`, { params: { bookingId: old }, form: again, https: true });
 
     expect(answer.cookies[0]).toStartWith(`hold-${MATINEE}=${bookingOf(answer)};`);
     expect(answer.cookies[0]).toEndWith("; Secure");
