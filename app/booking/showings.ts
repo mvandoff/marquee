@@ -4,11 +4,11 @@
 // a loader calls is async, so the real booking service can replace it behind the same functions.
 
 import { addDays, bookingDays, BOOKING_WINDOW_DAYS, isBookable, OPENING_DAY, TODAY } from "~/data/calendar";
-import { cinemas, findCinema, type Cinema } from "~/data/cinemas";
+import { findCinema, type Cinema } from "~/data/cinemas";
 import { films, type Film } from "~/data/films";
-import { chance, soldSeats } from "~/data/occupancy";
 import { rooms, type RoomSize } from "~/data/rooms";
-import { priceFor, prices, programmeFor } from "~/data/schedule";
+import { prices } from "~/data/schedule";
+import { showtimesAt } from "~/data/showtimes";
 
 export type ShowingStatus = "open" | "few" | "sold-out";
 
@@ -90,43 +90,12 @@ export function statusFor(seatsLeft: number, seatCount: number): ShowingStatus {
   return seatsLeft <= FEW_LEFT ? "few" : "open";
 }
 
-function shiftTime(time: string, minutes: number): string {
-  const [h, m] = time.split(":").map(Number);
-  const total = h * 60 + m + minutes;
-  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
-}
-
-/** Every showing at a cinema on a day, built from head office's programme and the fixture's occupancy. */
+/** Every showing at a cinema on a day, with how it is selling. */
 function showingsAt(cinema: Cinema, date: string): Showing[] {
-  const cinemaIndex = cinemas.indexOf(cinema);
-  return programmeFor(date).flatMap((slot) => {
-    const film = films.find((candidate) => candidate.slug === slot.film);
-    const size = cinema.screens[slot.screen - 1];
-    if (!film || !size) return [];
-
-    // Every cinema runs head office's programme a few minutes apart and sells it a little differently.
-    const time = shiftTime(slot.time, (cinemaIndex % 3) * 5);
-    const id = `${cinema.slug}-${date.slice(5).replace("-", "")}-${slot.screen}-${time.replace(":", "")}`;
-    const drift = cinemaIndex === 0 ? 0 : (chance(`${id}/drift`) - 0.5) * 0.14;
-    const sold = slot.sold >= 1 ? 1 : Math.min(0.98, Math.max(0.01, slot.sold + drift));
-
-    const room = rooms[size];
-    const taken = soldSeats(room, id, sold);
-    const seatsLeft = room.seats.length - taken.size;
-    return {
-      id,
-      cinema,
-      film,
-      date,
-      time,
-      screen: slot.screen,
-      room: size,
-      price: priceFor(time),
-      taken: room.seats.filter((seat) => taken.has(seat.id)).map((seat) => seat.id),
-      seatCount: room.seats.length,
-      seatsLeft,
-      status: statusFor(seatsLeft, room.seats.length),
-    };
+  return showtimesAt(cinema, date).map((showtime) => {
+    const seatCount = rooms[showtime.room].seats.length;
+    const seatsLeft = seatCount - showtime.taken.length;
+    return { ...showtime, seatCount, seatsLeft, status: statusFor(seatsLeft, seatCount) };
   });
 }
 

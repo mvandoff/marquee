@@ -35,6 +35,9 @@ export const cinemas: Cinema[] = [
 
 export const defaultCinema = cinemas[0];
 
+/** Every location is in Virginia, so one zone gives the local time at all of them. */
+export const TIME_ZONE = "America/New_York";
+
 export function findCinema(slug: string | undefined): Cinema | undefined {
   return cinemas.find((cinema) => cinema.slug === slug);
 }

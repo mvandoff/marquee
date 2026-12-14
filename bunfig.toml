@@ -1,0 +1,3 @@
+[test]
+# Keeps every test run on the test database: see db/test-setup.ts.
+preload = ["./db/test-setup.ts"]

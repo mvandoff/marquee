@@ -21,6 +21,25 @@ The app is then at `http://localhost:5173`.
 | `bun run typecheck` | Generate route types and type-check |
 | `bun run build` | Production build |
 | `bun run start` | Serve the production build |
+| `bun test` | Run the tests, against the `marquee_test` database |
+| `bun run db:create` | Create the `marquee` and `marquee_test` databases, if they aren't there |
+| `bun run db:migrate` | Bring the schema up to date |
+| `bun run db:seed` | Empty the tables and fill them with a week of showings at all 8 cinemas |
+| `bun run db:reset` | Drop every table, then migrate and seed |
+
+## Database
+
+Needs PostgreSQL 14 or later. With nothing configured, it is the server on `localhost:5432`, as your own user with no password, which is how [Postgres.app](https://postgresapp.com) runs as installed. For another server, copy `.env.example` to `.env` and change the URLs in it.
+
+```bash
+bun run db:create
+bun run db:migrate
+bun run db:seed
+```
+
+Each of the three is safe to run again. The schema is the SQL in `db/migrations`, and the seed takes a second or two.
+
+The tests need only `db:create`: they build their own schema in `marquee_test` and empty it as they go. They refuse to run against a database whose name doesn't end in `_test`.
 
 ## Film data and images
 
