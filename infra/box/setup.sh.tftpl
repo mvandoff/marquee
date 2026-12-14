@@ -1,0 +1,152 @@
+#!/bin/bash
+# First boot of the Marquee box, run once by cloud-init as root. Its output is in
+# /var/log/cloud-init-output.log. Everything the box needs is in here, not in the clone.
+set -euo pipefail
+
+region="${region}"
+address="${address}"
+parameter="${parameter}"
+node_version="${node_version}"
+bun_version="${bun_version}"
+caddy_version="${caddy_version}"
+
+step() { echo "== $*"; }
+
+# Moving a public address drops the connections open on the old one, so reach the
+# internet only once the Elastic IP is this box's.
+step "wait for the Elastic IP"
+current=""
+for _ in $(seq 1 120); do
+  token=$(curl -fsS -X PUT http://169.254.169.254/latest/api/token -H "X-aws-ec2-metadata-token-ttl-seconds: 60" || true)
+  current=$(curl -fsS -H "X-aws-ec2-metadata-token: $token" http://169.254.169.254/latest/meta-data/public-ipv4 || true)
+  [ "$current" = "$address" ] && break
+  sleep 5
+done
+[ "$current" = "$address" ]
+
+fetch() { curl -fsSL --retry 5 --retry-all-errors -o "$1" "$2"; }
+
+step "packages"
+dnf install -y --quiet git tar xz unzip
+
+work=$(mktemp -d)
+cd "$work"
+
+step "Node.js $node_version, which serves the app"
+node_tarball="node-v$node_version-linux-arm64.tar.xz"
+fetch "$node_tarball" "https://nodejs.org/dist/v$node_version/$node_tarball"
+fetch node-SHASUMS256.txt "https://nodejs.org/dist/v$node_version/SHASUMS256.txt"
+grep " $node_tarball\$" node-SHASUMS256.txt | sha256sum -c -
+mkdir -p /opt/node
+tar -xJf "$node_tarball" -C /opt/node --strip-components=1
+ln -sf /opt/node/bin/node /usr/local/bin/node
+
+step "Bun $bun_version, which installs, builds, migrates and seeds"
+fetch bun-linux-aarch64.zip "https://github.com/oven-sh/bun/releases/download/bun-v$bun_version/bun-linux-aarch64.zip"
+fetch bun-SHASUMS256.txt "https://github.com/oven-sh/bun/releases/download/bun-v$bun_version/SHASUMS256.txt"
+grep " bun-linux-aarch64.zip\$" bun-SHASUMS256.txt | sha256sum -c -
+unzip -q bun-linux-aarch64.zip
+install -m 0755 bun-linux-aarch64/bun /usr/local/bin/bun
+
+step "Caddy $caddy_version"
+caddy_tarball="caddy_$${caddy_version}_linux_arm64.tar.gz"
+fetch "$caddy_tarball" "https://github.com/caddyserver/caddy/releases/download/v$caddy_version/$caddy_tarball"
+fetch caddy-checksums.txt "https://github.com/caddyserver/caddy/releases/download/v$caddy_version/caddy_$${caddy_version}_checksums.txt"
+grep " $caddy_tarball\$" caddy-checksums.txt | sha512sum -c -
+tar -xzf "$caddy_tarball" caddy
+install -m 0755 caddy /usr/local/bin/caddy
+cd /
+
+step "users"
+useradd --system --create-home --home-dir /var/lib/caddy --shell /sbin/nologin caddy
+useradd --system --create-home --home-dir /var/lib/marquee --shell /sbin/nologin marquee
+
+step "Amazon's RDS CA bundle"
+install -d -m 0755 /etc/marquee
+fetch /etc/marquee/global-bundle.pem https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem
+chmod 0644 /etc/marquee/global-bundle.pem
+
+step "the env file, from $parameter"
+url=""
+for _ in $(seq 1 30); do
+  url=$(aws ssm get-parameter --region "$region" --name "$parameter" --with-decryption --query Parameter.Value --output text 2>/dev/null) && break
+  sleep 10
+done
+[ -n "$url" ]
+install -m 0640 -o root -g marquee /dev/null /etc/marquee/env
+cat > /etc/marquee/env <<ENV
+DATABASE_URL='$url'
+NODE_ENV=production
+HOST=127.0.0.1
+PORT=3000
+ENV
+
+step "Caddy's config and service"
+install -d -m 0755 /etc/caddy
+cat > /etc/caddy/Caddyfile <<'CADDYFILE'
+${caddyfile}
+CADDYFILE
+
+cat > /etc/systemd/system/caddy.service <<'UNIT'
+[Unit]
+Description=Caddy
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=notify
+User=caddy
+Group=caddy
+ExecStart=/usr/local/bin/caddy run --config /etc/caddy/Caddyfile
+ExecReload=/usr/local/bin/caddy reload --config /etc/caddy/Caddyfile --force
+TimeoutStopSec=5s
+LimitNOFILE=1048576
+PrivateTmp=true
+ProtectSystem=full
+AmbientCapabilities=CAP_NET_ADMIN CAP_NET_BIND_SERVICE
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+
+# bun run start serves the app on Node, so node must be on the unit's PATH: without it,
+# bun stands in for node and can't load react-dom's server build.
+cat > /etc/systemd/system/marquee.service <<'UNIT'
+[Unit]
+Description=Marquee
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=marquee
+Group=marquee
+WorkingDirectory=/srv/marquee
+EnvironmentFile=/etc/marquee/env
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/local/bin/bun run start
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+
+systemctl daemon-reload
+# Caddy starts now, so its certificate comes while the app builds.
+systemctl enable --now caddy
+systemctl enable marquee
+
+step "clone ${repository}"
+install -d -m 0755 -o marquee -g marquee /srv/marquee
+runuser -u marquee -- git clone --quiet "${repository}" /srv/marquee
+
+cat > /usr/local/sbin/marquee-update <<'UPDATE'
+${update_script}
+UPDATE
+chmod 0755 /usr/local/sbin/marquee-update
+
+step "install, build, migrate, seed and start"
+/usr/local/sbin/marquee-update --seed
+
+step "done"

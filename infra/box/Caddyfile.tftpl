@@ -1,0 +1,31 @@
+# HTTPS with Caddy's own Let's Encrypt certificate, in front of the app on loopback port 3000.
+# The demo host keeps itself out of search engines, not the app: every response says
+# noindex, and /robots.txt turns every crawler away.
+
+${domain} {
+	encode zstd gzip
+	header >X-Robots-Tag "noindex, nofollow"
+
+	handle /robots.txt {
+		respond "User-agent: *
+Disallow: /
+"
+	}
+
+	# Caddy passes Host through and sends X-Forwarded-Proto: https from loopback, which the
+	# app trusts: it is how the app makes its cookies Secure and checks a form's origin.
+	handle {
+		reverse_proxy 127.0.0.1:3000
+	}
+
+	handle_errors {
+		header X-Robots-Tag "noindex, nofollow"
+		respond "{err.status_code} {err.status_text}"
+	}
+}
+
+# Plain HTTP only redirects, and says noindex too.
+http://${domain} {
+	header X-Robots-Tag "noindex, nofollow"
+	redir https://{host}{uri} permanent
+}
