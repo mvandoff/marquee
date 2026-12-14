@@ -22,17 +22,23 @@ export type Transaction = pg.PoolClient;
  */
 export async function transaction<T>(work: (tx: Transaction) => Promise<T>): Promise<T> {
   const tx = await pool.connect();
+  // A connection lost while it's checked out says so here, between statements or during one;
+  // unheard, that would stop the process. The pool listens again once it has the connection back.
   let broken: Error | undefined;
+  const onError = (error: Error) => (broken = error);
+  tx.on("error", onError);
   try {
     await tx.query("BEGIN");
     const result = await work(tx);
     await tx.query("COMMIT");
     return result;
   } catch (error) {
-    // A connection that can't even roll back is no use to the next caller: `release` then closes it.
-    await tx.query("ROLLBACK").catch((failure: Error) => (broken = failure));
+    // A connection that is lost, or that can't even roll back, is no use to the next caller:
+    // `release` then closes it.
+    if (!broken) await tx.query("ROLLBACK").catch((failure: Error) => (broken = failure));
     throw error;
   } finally {
+    tx.off("error", onError);
     tx.release(broken);
   }
 }

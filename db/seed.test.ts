@@ -187,20 +187,21 @@ describe("a booking for seats the fixture also sold", () => {
     expect(fixture.find((showtime) => showtime.id === SOLD_OUT)?.taken).toHaveLength(rooms.large.seats.length);
 
     const result = await seed([ticket]);
-
-    const { rows } = await pool.query<{ seat_id: string; code: string | null }>(
-      `SELECT seat_id, code FROM showtime_seats LEFT JOIN bookings ON bookings.id = booking_id
-        WHERE showtime_seats.showtime_id = $1 AND showtime_seats.status = 'Confirmed'`,
-      [SOLD_OUT],
-    );
-    expect(rows).toHaveLength(rooms.large.seats.length);
-    expect(new Set(rows.map((row) => row.seat_id)).size).toBe(rooms.large.seats.length);
-    expect(rows.filter((row) => row.code === "MQ4T-5S01").map((row) => row.seat_id).sort()).toEqual(["F7", "F8"]);
-    expect(rows.filter((row) => row.code !== null)).toHaveLength(2);
-    expect(result).toEqual({ ...seeded, bookings: 1, seats: fixture.reduce((sum, showtime) => sum + showtime.taken.length, 0) });
-
-    // Back to the fixture's own bookings for the tests below.
-    await seed();
+    try {
+      const { rows } = await pool.query<{ seat_id: string; code: string | null }>(
+        `SELECT seat_id, code FROM showtime_seats LEFT JOIN bookings ON bookings.id = booking_id
+          WHERE showtime_seats.showtime_id = $1 AND showtime_seats.status = 'Confirmed'`,
+        [SOLD_OUT],
+      );
+      expect(rows).toHaveLength(rooms.large.seats.length);
+      expect(new Set(rows.map((row) => row.seat_id)).size).toBe(rooms.large.seats.length);
+      expect(rows.filter((row) => row.code === "MQ4T-5S01").map((row) => row.seat_id).sort()).toEqual(["F7", "F8"]);
+      expect(rows.filter((row) => row.code !== null)).toHaveLength(2);
+      expect(result).toEqual({ ...seeded, bookings: 1, seats: fixture.reduce((sum, showtime) => sum + showtime.taken.length, 0) });
+    } finally {
+      // Back to the fixture's own bookings for the tests below, whatever happened above.
+      await seed();
+    }
   });
 });
 
@@ -253,5 +254,5 @@ describe("the seed as a whole", () => {
     const started = performance.now();
     await seed();
     expect(performance.now() - started).toBeLessThan(10_000);
-  });
+  }, 20_000);
 });

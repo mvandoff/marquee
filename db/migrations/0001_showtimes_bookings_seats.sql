@@ -75,5 +75,5 @@ CREATE UNIQUE INDEX showtime_seats_one_active
   ON showtime_seats (showtime_id, seat_id)
   WHERE status IN ('Held', 'Confirmed');
 
--- A booking's seats.
-CREATE INDEX showtime_seats_by_booking ON showtime_seats (booking_id);
+-- A booking's seats. Seats sold at the box office have no booking, and stay out of it.
+CREATE INDEX showtime_seats_by_booking ON showtime_seats (booking_id) WHERE booking_id IS NOT NULL;
