@@ -1,5 +1,7 @@
 # Marquee Cinemas: online seat booking
 
+Live at [marquee.matthewvandoff.com](https://marquee.matthewvandoff.com). It is a demo on one small box. Its bookings are real rows in its database, shared by everyone who visits, so some seats may already be taken. The Terraform that builds it, and how it runs, are in [infra/README.md](infra/README.md).
+
 Online seat booking for Marquee Cinemas: a customer sees a showing, picks a seat, and books it — and the same seat is never sold twice.
 
 Built with React Router (framework mode, server-side rendered) and TypeScript. Desktop-first for now (designed at 1440×900, in light and dark themes).
